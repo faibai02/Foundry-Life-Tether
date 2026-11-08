@@ -7,28 +7,28 @@ Ein Foundry VTT Modul zur vollständigen Automatisierung des Zaubers **Life Teth
 
 ---
 
-## ✨ Features
+## Features
 
-- ⚡ **Visuelle Strahleffekte (Sequencer & JB2A)**  
+- **Visuelle Strahleffekte (Sequencer & JB2A)**  
   Erzeugt einen dynamischen grünen Energie-Strahl zwischen dem Zaubernden und den angebundenen Tokens, der sich mit den Tokens über das Battlemap bewegt.
-- 🎯 **Upcasting-Unterstützung**  
+- **Upcasting-Unterstützung**  
   - **Grad 2:** 1 Ziel  
   - **Grad 4:** 2 Ziele  
   - **Grad 6:** 3 Ziele  
   - **Grad 8:** 4 Ziele  
   *(Formel: `1 + Math.max(0, Math.floor((castLevel - 2) / 2))`)*
-- 🛡️ **Rettungswurf-Validierung (Midi-QOL)**  
+- **Rettungswurf-Validierung (Midi-QOL)**  
   Bindet nur Tokens an, deren Weisheits-Rettungswurf (`Wisdom Save`) fehlgeschlagen ist.
-- 🩸 **50 % Schadensübertragung (Nekrotisch)**  
+- **50 % Schadensübertragung (Nekrotisch)**  
   Erleidet der Zaubernde Schaden, werden **50 % (abgerundet)** des erlittenen Schadens unmittelbar als nekrotischer Schaden auf die angebundenen Ziele übertragen.
-- 👁️ **Sichtlinien-Überwachung (Line-of-Sight)**  
+- **Sichtlinien-Überwachung (Line-of-Sight)**  
   Prüft bei jeder Token-Bewegung über `canvas.walls.checkCollision(ray, { type: "sight" })`, ob Wände die Sichtlinie blockieren, und gibt einen Hinweis im Chat aus.
-- 🧹 **Sauberes Aufräumen**  
+- **Sauberes Aufräumen**  
   Beim Ablauf oder manuellen Entfernen des ActiveEffects werden die Strahleffekte und verknüpften Effekte automatisch und sauber beendet.
 
 ---
 
-## 📦 Abhängigkeiten
+## Abhängigkeiten
 
 Folgende Foundry-Module sind erforderlich:
 - [Midi-QOL](https://foundryvtt.com/packages/midi-qol)
@@ -37,7 +37,7 @@ Folgende Foundry-Module sind erforderlich:
 
 ---
 
-## 🚀 Installation via Manifest-URL
+## Installation via Manifest-URL
 
 1. Öffne Foundry VTT im Setup-Bildschirm.
 2. Wechsle auf **Add-on Modules** und klicke auf **Install Module**.
@@ -50,7 +50,7 @@ Folgende Foundry-Module sind erforderlich:
 
 ---
 
-## 📖 Spielanleitung
+## Spielanleitung
 
 1. Erstelle in Foundry ein Zauber-Item namens **Life Tether** (Zaubergrad 2, Rettungswurf: Weisheit, Wirkungsdauer: 1 Minute / 10 Runden).
 2. Wähle das gewünschte Ziel / die Ziele an und wirke den Zauber.
@@ -59,7 +59,7 @@ Folgende Foundry-Module sind erforderlich:
 
 ---
 
-## 🛠️ GitHub Automation (CI/CD)
+## GitHub Automation (CI/CD)
 
 Dieses Repository verwendet GitHub Actions (`.github/workflows/release.yml`), um bei jedem neuen Git-Tag (`v*`) automatisch:
 1. `module.json` mit der entsprechenden Release-Version zu versehen.

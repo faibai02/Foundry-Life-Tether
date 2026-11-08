@@ -211,7 +211,7 @@ async function breakTether(casterTokenId, targetTokenId) {
     content: `
       <div class="dnd5e chat-card">
         <header class="card-header flexrow">
-          <h3 class="item-name" style="color: #b71c1c;">✂️ Konzentration abgebrochen</h3>
+          <h3 class="item-name" style="color: #b71c1c;">Konzentration abgebrochen</h3>
         </header>
         <div class="card-content">
           <p>Der Spielleiter hat die Konzentration beendet. Der Lebensfaden zwischen <b>${casterName}</b> und <b>${targetName}</b> wurde getrennt.</p>
@@ -541,7 +541,7 @@ Hooks.on("midi-qol.preTargetDamageApplication", async (token, { item, workflow, 
       content: `
         <div class="dnd5e chat-card">
           <header class="card-header flexrow">
-            <h3 class="item-name">⚡ Life Tether Schadensübertragung</h3>
+            <h3 class="item-name">Life Tether Schadensübertragung</h3>
           </header>
           <div class="card-content">
             <p><b>${token.name}</b> erleidet <b>${incomingDamage}</b> Schaden (100%).</p>
@@ -550,7 +550,7 @@ Hooks.on("midi-qol.preTargetDamageApplication", async (token, { item, workflow, 
           </div>
           <div class="card-buttons" style="margin-top: 6px;">
             <button type="button" class="life-tether-apply-btn" data-target-id="${targetToken.id}" data-caster-id="${token.id}" data-damage="${transferDamage}" style="width: 100%; font-weight: bold; cursor: pointer; padding: 6px;">
-              💥 ${transferDamage} Schaden auf ${targetToken.name} anwenden
+              ${transferDamage} Schaden auf ${targetToken.name} anwenden
             </button>
           </div>
         </div>
@@ -588,7 +588,7 @@ Hooks.on("renderChatMessage", (message, html) => {
 
         if (targetToken) {
           await applyDirectDamage(targetToken, damage, "necrotic", casterToken);
-          applyBtn.innerText = `✓ ${damage} Schaden angewendet`;
+          applyBtn.innerText = `${damage} Schaden angewendet`;
           applyBtn.style.backgroundColor = "#2e7d32";
           applyBtn.style.color = "#ffffff";
         }
@@ -614,7 +614,7 @@ Hooks.on("renderChatMessage", (message, html) => {
         await breakTether(casterId, targetId);
 
         if (container) {
-          container.innerHTML = `<div style="color: #b71c1c; font-weight: bold; text-align: center; padding: 4px;">✂️ Konzentration abgebrochen: Tether wurde beendet.</div>`;
+          container.innerHTML = `<div style="color: #b71c1c; font-weight: bold; text-align: center; padding: 4px;">Konzentration abgebrochen: Tether wurde beendet.</div>`;
         }
       });
     }
@@ -633,7 +633,7 @@ Hooks.on("renderChatMessage", (message, html) => {
         event.preventDefault();
         const container = allowBtn.closest(".card-buttons") || allowBtn.parentElement;
         if (container) {
-          container.innerHTML = `<div style="color: #2e7d32; font-weight: bold; text-align: center; padding: 4px;">✓ Sichtlinie vom DM erlaubt (ignoriert).</div>`;
+          container.innerHTML = `<div style="color: #2e7d32; font-weight: bold; text-align: center; padding: 4px;">Sichtlinie vom DM erlaubt (ignoriert).</div>`;
         }
       });
     }
@@ -696,7 +696,7 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
       content: `
         <div class="dnd5e chat-card">
           <header class="card-header flexrow">
-            <h3 class="item-name">⚡ Life Tether Schadensübertragung (Manuell)</h3>
+            <h3 class="item-name">Life Tether Schadensübertragung (Manuell)</h3>
           </header>
           <div class="card-content">
             <p><b>${actor.name}</b> erleidet <b>${totalDamage}</b> Schaden (100%).</p>
@@ -704,7 +704,7 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
           </div>
           <div class="card-buttons" style="margin-top: 6px;">
             <button type="button" class="life-tether-apply-btn" data-target-id="${targetToken.id}" data-caster-id="${casterToken?.id ?? ''}" data-damage="${transferDamage}" style="width: 100%; font-weight: bold; cursor: pointer; padding: 6px;">
-              💥 ${transferDamage} Schaden auf ${targetToken.name} anwenden
+              ${transferDamage} Schaden auf ${targetToken.name} anwenden
             </button>
           </div>
         </div>
@@ -759,7 +759,7 @@ Hooks.on("updateToken", (tokenDocument, change, options, userId) => {
         content: `
           <div class="dnd5e chat-card">
             <header class="card-header flexrow">
-              <h3 class="item-name" style="color: #b00020;">⚠️ Life Tether: Sichtlinie unterbrochen!</h3>
+              <h3 class="item-name" style="color: #b00020;">Life Tether: Sichtlinie unterbrochen!</h3>
             </header>
             <div class="card-content">
               <p>Die Sichtlinie zwischen <b>${token.name}</b> und <b>${otherToken.name}</b> wird durch eine Wand blockiert!</p>
@@ -767,10 +767,10 @@ Hooks.on("updateToken", (tokenDocument, change, options, userId) => {
             </div>
             <div class="card-buttons" style="display: flex; gap: 6px; margin-top: 8px;">
               <button type="button" class="life-tether-break-btn" data-caster-id="${casterTokenId}" data-target-id="${targetTokenId}" style="flex: 1; padding: 6px; background-color: #b71c1c; color: white; border: none; border-radius: 3px; cursor: pointer; font-weight: bold;">
-                ✂️ Konzentration abbrechen
+                Konzentration abbrechen
               </button>
               <button type="button" class="life-tether-allow-btn" data-caster-id="${casterTokenId}" data-target-id="${targetTokenId}" style="flex: 1; padding: 6px; background-color: #2e7d32; color: white; border: none; border-radius: 3px; cursor: pointer; font-weight: bold;">
-                👁️ Sichtlinie erlauben
+                Sichtlinie erlauben
               </button>
             </div>
           </div>
@@ -783,7 +783,7 @@ Hooks.on("updateToken", (tokenDocument, change, options, userId) => {
         content: `
           <div class="dnd5e chat-card">
             <div class="card-content">
-              <p style="color: #007a3d;"><strong>✓ Life Tether: Sichtlinie wiederhergestellt.</strong></p>
+              <p style="color: #007a3d;"><strong>Life Tether: Sichtlinie wiederhergestellt.</strong></p>
               <p>Die Sichtlinie zwischen <b>${token.name}</b> und <b>${otherToken.name}</b> ist wieder frei.</p>
             </div>
           </div>
