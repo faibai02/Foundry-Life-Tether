@@ -465,7 +465,7 @@ Hooks.on("midi-qol.RollComplete", async (workflow) => {
           </header>
           <div class="card-content">
             <p>Ein nekrotischer Lebensfaden verbindet <b>${casterToken.name}</b> mit <b>${targetToken.name}</b>.</p>
-            <p><em>Wirkung:</em> 50% des Schadens, den ${casterToken.name} erleidet, wird abgewehrt und kann als nekrotischer Schaden auf ${targetToken.name} übertragen werden.</p>
+            <p><em>Wirkung:</em> Wenn ${casterToken.name} Schaden erleidet, wird 50% dieses Schadens zusätzlich als nekrotischer Schaden auf ${targetToken.name} übertragen.</p>
           </div>
         </div>
       `
@@ -474,8 +474,9 @@ Hooks.on("midi-qol.RollComplete", async (workflow) => {
 });
 
 /**
- * 2. Damage Redirection: midi-qol.preTargetDamageApplication
- * - Halves incoming damage on the caster (50% reduction applied automatically).
+ * 2. Damage Reflection: midi-qol.preTargetDamageApplication
+ * - Caster takes 100% of incoming damage (unaffected).
+ * - 50% of the damage dealt to the caster is transferred as necrotic damage to tethered target(s).
  * - Generates Midi-QOL damage card & DM approval button so the DM must accept applying damage to the enemy.
  */
 Hooks.on("midi-qol.preTargetDamageApplication", async (token, { item, workflow, damageItem }) => {
@@ -495,53 +496,13 @@ Hooks.on("midi-qol.preTargetDamageApplication", async (token, { item, workflow, 
   const incomingDamage = damageItem.appliedDamage ?? damageItem.hpDamage ?? 0;
   if (incomingDamage <= 0) return true;
 
-  // Calculate 50% redirect (rounded down)
+  // Calculate 50% transfer (rounded down)
   const transferDamage = Math.floor(incomingDamage * 0.5);
   if (transferDamage <= 0) return true;
 
-  const newCasterDamage = incomingDamage - transferDamage;
+  console.log(`[${MODULE_ID}] preTargetDamageApplication: Caster ${token.name} nimmt ${incomingDamage} Schaden (100%), ${transferDamage} (50%) wird zur Übertragung an das Ziel vorbereitet.`);
 
-  console.log(`[${MODULE_ID}] preTargetDamageApplication: Caster ${token.name} Schaden ${incomingDamage} -> reduziert auf ${newCasterDamage}, ${transferDamage} erfordert DM-Bestätigung.`);
-
-  // Mark on actor so dnd5e.preApplyDamage guarantees the caster's HP is only reduced by newCasterDamage
-  actor._lifeTetherReduction = {
-    incomingDamage,
-    transferDamage,
-    newCasterDamage,
-    timestamp: Date.now()
-  };
-
-  // Mutate damageItem to reduce caster's damage by 50%
-  damageItem.appliedDamage = newCasterDamage;
-  if (damageItem.hpDamage !== undefined) {
-    damageItem.hpDamage = Math.min(damageItem.hpDamage, newCasterDamage);
-  }
-  if (damageItem.newHP !== undefined && damageItem.oldHP !== undefined) {
-    damageItem.newHP = Math.max(0, damageItem.oldHP - newCasterDamage);
-  }
-
-  // Adjust damage breakdown in damageDetail & rawDamageDetail (updating both .damage and .value)
-  const ratio = newCasterDamage / incomingDamage;
-  if (Array.isArray(damageItem.damageDetail) && incomingDamage > 0) {
-    for (const detail of damageItem.damageDetail) {
-      if (typeof detail.damage === "number") detail.damage = Math.floor(detail.damage * ratio);
-      if (typeof detail.value === "number") detail.value = Math.floor(detail.value * ratio);
-    }
-  }
-  if (Array.isArray(damageItem.rawDamageDetail) && incomingDamage > 0) {
-    for (const detail of damageItem.rawDamageDetail) {
-      if (typeof detail.damage === "number") detail.damage = Math.floor(detail.damage * ratio);
-      if (typeof detail.value === "number") detail.value = Math.floor(detail.value * ratio);
-    }
-  }
-
-  if (typeof globalThis.MidiQOL?.modifyDamageBy === "function") {
-    try {
-      globalThis.MidiQOL.modifyDamageBy(damageItem, -transferDamage);
-    } catch (e) {
-      console.warn(`[${MODULE_ID}] MidiQOL.modifyDamageBy error:`, e);
-    }
-  }
+  // Note: Caster takes 100% of damage, so we do NOT modify damageItem for the caster!
 
   // Create damage confirmation workflow for each tethered target (DM must accept)
   for (const effect of casterEffects) {
@@ -583,7 +544,7 @@ Hooks.on("midi-qol.preTargetDamageApplication", async (token, { item, workflow, 
             <h3 class="item-name">⚡ Life Tether Schadensübertragung</h3>
           </header>
           <div class="card-content">
-            <p><b>${token.name}</b> erleidet <b>${newCasterDamage}</b> Schaden (50% von ${incomingDamage} abgewehrt).</p>
+            <p><b>${token.name}</b> erleidet <b>${incomingDamage}</b> Schaden (100%).</p>
             <p><b>${transferDamage}</b> nekrotischer Schaden (50%) wird an <b>${targetToken.name}</b> weitergeleitet.</p>
             <p style="font-size: 0.9em; color: #555;"><em>Erfordert DM-Bestätigung (über die Karte oben oder den Button unten):</em></p>
           </div>
@@ -700,11 +661,13 @@ Hooks.on("dnd5e.applyDamage", (actor, amount, options) => {
 });
 
 /**
- * 3. Fallback & HP Guard: dnd5e.preApplyDamage
- * Enforces the 50% damage reduction directly into the actor HP updates,
- * guaranteeing the Caster takes only 50% damage across both Midi-QOL workflows and manual damage.
+ * 3. Fallback for Manual Damage Application: dnd5e.preApplyDamage
+ * Triggers damage transfer when damage is applied to the Caster manually without Midi-QOL.
+ * Caster takes 100% of damage, and 50% is prepared for transfer to tethered target(s).
  */
 Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
+  // If Midi-QOL is handling the workflow, skip (preTargetDamageApplication handles it)
+  if (options?.midi) return;
   // Never intercept damage when Life Tether is transferring necrotic damage to the target
   if (options?.[MODULE_ID]?.isDamageTransfer) return;
 
@@ -716,70 +679,37 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
   const totalDamage = typeof amount === "number" ? amount : 0;
   if (totalDamage <= 0) return;
 
-  // Check if midi-qol.preTargetDamageApplication already registered a reduction for this attack
-  const midiReduction = actor._lifeTetherReduction;
-  actor._lifeTetherReduction = null; // consume it
+  const transferDamage = Math.floor(totalDamage * 0.5);
+  if (transferDamage <= 0) return;
 
-  let transferDamage;
-  let newCasterDamage;
+  console.log(`[${MODULE_ID}] dnd5e.preApplyDamage (Manuell): Caster ${actor.name} nimmt ${totalDamage} Schaden (100%), ${transferDamage} (50%) wartet auf Bestätigung.`);
 
-  if (midiReduction && (Date.now() - midiReduction.timestamp < 10000)) {
-    // If Midi-QOL already passed the reduced damage into applyDamage, no further adjustment is needed
-    if (totalDamage <= midiReduction.newCasterDamage) {
-      console.log(`[${MODULE_ID}] dnd5e.preApplyDamage: Schaden wurde bereits von Midi-QOL auf ${totalDamage} reduziert.`);
-      return;
-    }
-    // Midi-QOL passed the unreduced damage; enforce the reduction now:
-    transferDamage = midiReduction.transferDamage;
-    newCasterDamage = midiReduction.newCasterDamage;
-    console.log(`[${MODULE_ID}] dnd5e.preApplyDamage (Midi-QOL): Erzwungene HP-Reduktion von ${totalDamage} auf ${newCasterDamage} (${transferDamage} abgewehrt).`);
-  } else {
-    // Manual / core damage path outside Midi-QOL
-    transferDamage = Math.floor(totalDamage * 0.5);
-    if (transferDamage <= 0) return;
-    newCasterDamage = totalDamage - transferDamage;
-    console.log(`[${MODULE_ID}] dnd5e.preApplyDamage (Manuell): Caster ${actor.name} Schadensreduktion von ${totalDamage} auf ${newCasterDamage}.`);
+  // Create chat prompt with DM acceptance button for manual damage
+  for (const effect of casterEffects) {
+    const targetTokenId = effect.getFlag(MODULE_ID, "targetTokenId");
+    const targetToken = canvas.tokens.get(targetTokenId);
+    if (!targetToken) continue;
 
-    // Create chat prompt with DM acceptance button for manual damage
-    for (const effect of casterEffects) {
-      const targetTokenId = effect.getFlag(MODULE_ID, "targetTokenId");
-      const targetToken = canvas.tokens.get(targetTokenId);
-      if (!targetToken) continue;
+    const casterToken = canvas.tokens.get(effect.getFlag(MODULE_ID, "casterTokenId"));
 
-      const casterToken = canvas.tokens.get(effect.getFlag(MODULE_ID, "casterTokenId"));
-
-      ChatMessage.create({
-        content: `
-          <div class="dnd5e chat-card">
-            <header class="card-header flexrow">
-              <h3 class="item-name">⚡ Life Tether Schadensübertragung (Manuell)</h3>
-            </header>
-            <div class="card-content">
-              <p><b>${actor.name}</b> erleidet <b>${newCasterDamage}</b> Schaden (50% von ${totalDamage} abgewehrt).</p>
-              <p><b>${transferDamage}</b> nekrotischer Schaden wartet auf Bestätigung für <b>${targetToken.name}</b>.</p>
-            </div>
-            <div class="card-buttons" style="margin-top: 6px;">
-              <button type="button" class="life-tether-apply-btn" data-target-id="${targetToken.id}" data-caster-id="${casterToken?.id ?? ''}" data-damage="${transferDamage}" style="width: 100%; font-weight: bold; cursor: pointer; padding: 6px;">
-                💥 ${transferDamage} Schaden auf ${targetToken.name} anwenden
-              </button>
-            </div>
+    ChatMessage.create({
+      content: `
+        <div class="dnd5e chat-card">
+          <header class="card-header flexrow">
+            <h3 class="item-name">⚡ Life Tether Schadensübertragung (Manuell)</h3>
+          </header>
+          <div class="card-content">
+            <p><b>${actor.name}</b> erleidet <b>${totalDamage}</b> Schaden (100%).</p>
+            <p><b>${transferDamage}</b> nekrotischer Schaden (50%) wartet auf Bestätigung für <b>${targetToken.name}</b>.</p>
           </div>
-        `
-      });
-    }
-  }
-
-  // Recalculate the HP / Temp HP deductions using newCasterDamage instead of totalDamage
-  const oldTemp = actor.system.attributes?.hp?.temp ?? 0;
-  const oldHp = actor.system.attributes?.hp?.value ?? 0;
-  const tempDeduction = Math.min(oldTemp, newCasterDamage);
-  const hpDeduction = newCasterDamage - tempDeduction;
-
-  if (updates["system.attributes.hp.temp"] !== undefined) {
-    updates["system.attributes.hp.temp"] = Math.max(0, oldTemp - tempDeduction);
-  }
-  if (updates["system.attributes.hp.value"] !== undefined) {
-    updates["system.attributes.hp.value"] = Math.max(0, oldHp - hpDeduction);
+          <div class="card-buttons" style="margin-top: 6px;">
+            <button type="button" class="life-tether-apply-btn" data-target-id="${targetToken.id}" data-caster-id="${casterToken?.id ?? ''}" data-damage="${transferDamage}" style="width: 100%; font-weight: bold; cursor: pointer; padding: 6px;">
+              💥 ${transferDamage} Schaden auf ${targetToken.name} anwenden
+            </button>
+          </div>
+        </div>
+      `
+    });
   }
 });
 
