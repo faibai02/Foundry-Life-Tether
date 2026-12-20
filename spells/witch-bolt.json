@@ -1,0 +1,201 @@
+{
+  "id": "witch-bolt",
+  "name": "Witch Bolt",
+  "aliases": ["arc tether", "lightning leash"],
+  "school": "evocation",
+  "level": 1,
+  "description": "A beam of crackling blue energy lances out toward a creature within range, forming a sustained arc of lightning on a hit.",
+  "mechanics": {
+    "preset": "tether",
+    "baseLevel": 1,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 0,
+    "durationSeconds": 60,
+    "durationRounds": 10,
+    "concentration": true,
+    "trackLineOfSight": true,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "materialText": "a twig from a tree that has been struck by lightning"
+    },
+    "attackRoll": {
+      "enabled": true,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "enemy",
+    "rangeFt": 30,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#38bdf8"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "1d12",
+      "upcastDice": "1d12",
+      "upcastStepLevels": 1,
+      "damageType": "lightning",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": false,
+      "ability": "dex",
+      "halfOnSave": false,
+      "defaultDc": 14
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "lightning",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 6,
+    "damageType": "lightning",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "wb-beam",
+          "name": "Sustained Lightning Tether",
+          "type": "beam",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 1800,
+          "persist": true,
+          "fadeIn": 80,
+          "fadeOut": 260,
+          "opacity": 0.94,
+          "blendMode": "lighter",
+          "color": "#38bdf8",
+          "secondaryColor": "#1d4ed8",
+          "scale": 0.9,
+          "speed": 1.65,
+          "seed": 1301,
+          "zIndex": 26,
+          "width": 7,
+          "strands": 4,
+          "turbulence": 1.45,
+          "particles": 22,
+          "pulseSpeed": 7.5,
+          "pulseAmount": 0.35,
+          "glow": 22
+        },
+        {
+          "id": "wb-spark",
+          "name": "Impact Crackle",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 30,
+          "duration": 600,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 260,
+          "opacity": 0.85,
+          "blendMode": "lighter",
+          "color": "#7dd3fc",
+          "secondaryColor": "#2563eb",
+          "scale": 0.72,
+          "speed": 1.3,
+          "seed": 1307,
+          "zIndex": 28,
+          "radius": 52,
+          "rings": 2,
+          "particles": 18,
+          "sparks": 22,
+          "glow": 18
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Witch Bolt Linked",
+        "accentColor": "#38bdf8",
+        "icon": "spark-orb.svg",
+        "textEffect": "glow-pulse",
+        "body": [
+          "**{{caster}}** latches a crackling **Witch Bolt** onto **{{targets}}** (Concentration)."
+        ],
+        "buttons": [
+          {
+            "id": "wb-btn-end",
+            "label": "Break Bolt",
+            "action": "breakEffect",
+            "style": "neutral",
+            "gmOnly": false
+          }
+        ]
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#38bdf8", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#38bdf8", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "wb-dmg",
+          "name": "Jolt Flash",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 460,
+          "persist": false,
+          "fadeIn": 15,
+          "fadeOut": 200,
+          "opacity": 0.9,
+          "blendMode": "lighter",
+          "color": "#bae6fd",
+          "secondaryColor": "#2563eb",
+          "scale": 0.75,
+          "speed": 1.5,
+          "seed": 1319,
+          "zIndex": 32,
+          "radius": 52,
+          "rings": 2,
+          "particles": 14,
+          "sparks": 20,
+          "glow": 16
+        }
+      ],
+      "texts": [],
+      "chat": { "enabled": false, "title": "", "accentColor": "#38bdf8", "icon": "", "textEffect": "none", "body": [], "buttons": [] }
+    },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#38bdf8", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#38bdf8", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Witch Bolt Ended",
+        "accentColor": "#1d4ed8",
+        "icon": "",
+        "textEffect": "fade-slide",
+        "body": ["The lightning tether between **{{caster}}** and **{{target}}** snaps out."],
+        "buttons": []
+      }
+    }
+  }
+}

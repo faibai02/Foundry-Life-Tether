@@ -1,0 +1,211 @@
+{
+  "id": "spirit-guardians",
+  "name": "Spirit Guardians",
+  "aliases": ["spectral choir", "radiant guardians"],
+  "school": "conjuration",
+  "level": 3,
+  "description": "Spirits flit around you in a 15-foot radius for the duration. Hostile creatures entering or starting their turn in the area must make a Wisdom save or take 3d8 radiant damage.",
+  "mechanics": {
+    "preset": "aura",
+    "baseLevel": 3,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 0,
+    "durationSeconds": 600,
+    "durationRounds": 100,
+    "concentration": true,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "materialText": "a holy symbol"
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "enemy",
+    "rangeFt": 0,
+    "aoe": {
+      "enabled": true,
+      "shape": "sphere",
+      "sizeFt": 15,
+      "widthFt": 5,
+      "color": "#fde047"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "3d8",
+      "upcastDice": "1d8",
+      "upcastStepLevels": 1,
+      "damageType": "radiant",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": true,
+      "ability": "wis",
+      "halfOnSave": true,
+      "defaultDc": 15
+    },
+    "friendlyFire": {
+      "allowSculptSpells": true,
+      "allowCarefulSpell": true
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "radiant",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 13,
+    "damageType": "radiant",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "sg-aura",
+          "name": "Orbiting Spirit Halo",
+          "type": "aura",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 2200,
+          "persist": true,
+          "fadeIn": 240,
+          "fadeOut": 360,
+          "opacity": 0.85,
+          "blendMode": "lighter",
+          "color": "#fde047",
+          "secondaryColor": "#f59e0b",
+          "scale": 1.1,
+          "speed": 0.85,
+          "seed": 2001,
+          "zIndex": 16,
+          "radius": 115,
+          "rings": 3,
+          "runes": 14,
+          "rotationSpeed": 0.9,
+          "particles": 26,
+          "pulseAmount": 0.12,
+          "glow": 20
+        },
+        {
+          "id": "sg-tex",
+          "name": "Guardian Sigil Circle",
+          "type": "texture",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 2200,
+          "persist": true,
+          "fadeIn": 280,
+          "fadeOut": 360,
+          "opacity": 0.42,
+          "blendMode": "screen",
+          "color": "#fef08a",
+          "secondaryColor": "#d97706",
+          "scale": 1.0,
+          "speed": 0.6,
+          "seed": 2009,
+          "zIndex": 14,
+          "textureFile": "rune-circle.svg",
+          "fitMode": "anchor",
+          "width": 220,
+          "height": 220,
+          "rotationSpeed": -0.45,
+          "scaleStart": 0.82,
+          "scaleEnd": 1.05,
+          "pulseAmount": 0.06,
+          "scrollX": 0,
+          "scrollY": 0,
+          "tint": "#fde68a",
+          "spriteCols": 1,
+          "spriteRows": 1,
+          "spriteFps": 8
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Spirit Guardians",
+        "accentColor": "#fde047",
+        "icon": "rune-circle.svg",
+        "textEffect": "glow-pulse",
+        "body": [
+          "**{{caster}}** summons **Spirit Guardians** (15 ft Sphere, Level {{level}}, Concentration).",
+          "Wisdom save for half against **{{damage}} {{damageType}}** damage."
+        ],
+        "buttons": [
+          {
+            "id": "sg-btn-end",
+            "label": "Dismiss Guardians",
+            "action": "breakEffect",
+            "style": "neutral",
+            "gmOnly": false
+          }
+        ]
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#fde047", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#fde047", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "sg-dmg",
+          "name": "Radiant Strike",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 520,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 260,
+          "opacity": 0.85,
+          "blendMode": "lighter",
+          "color": "#fef08a",
+          "secondaryColor": "#d97706",
+          "scale": 0.72,
+          "speed": 1.2,
+          "seed": 2017,
+          "zIndex": 30,
+          "radius": 54,
+          "rings": 2,
+          "particles": 16,
+          "sparks": 14,
+          "glow": 16
+        }
+      ],
+      "texts": [],
+      "chat": { "enabled": false, "title": "", "accentColor": "#fde047", "icon": "", "textEffect": "none", "body": [], "buttons": [] }
+    },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#fde047", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#fde047", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Spirit Guardians Ended",
+        "accentColor": "#b45309",
+        "icon": "",
+        "textEffect": "fade-slide",
+        "body": ["The spectral guardians around **{{caster}}** disperse."],
+        "buttons": []
+      }
+    }
+  }
+}

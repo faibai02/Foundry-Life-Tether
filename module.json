@@ -1,7 +1,7 @@
 {
   "id": "life-tether-spell",
-  "title": "Life Tether",
-  "description": "Automated Life Tether spell for Foundry VTT (D&D 5e) with visual beam effects (Sequencer/JB2A), damage redirection (Midi-QOL), and line-of-sight tracking.",
+  "title": "Spell Forge — Animated Spell Library",
+  "description": "Zero-dependency pure-code animated spell library for Foundry VTT (D&D 5e) with built-in canvas animations, interactive chat cards, and automation for Life Tether, Fireball, Arcane Shield, and Chain Lightning.",
   "version": "1.0.10",
   "compatibility": {
     "minimum": "11",
@@ -13,20 +13,13 @@
     }
   ],
   "esmodules": [
-    "scripts/life-tether.js"
+    "scripts/main.js"
   ],
-  "relationships": {
-    "requires": [
-      {
-        "id": "midi-qol",
-        "type": "module"
-      },
-      {
-        "id": "sequencer",
-        "type": "module"
-      }
-    ]
-  },
+  "styles": [
+    "styles/spell-forge.css"
+  ],
+  "socket": true,
+  "relationships": {},
   "url": "https://github.com/faibai02/Foundry-Life-Tether",
   "manifest": "https://raw.githubusercontent.com/faibai02/Foundry-Life-Tether/main/module.json",
   "download": "https://github.com/faibai02/Foundry-Life-Tether/releases/download/v1.0.10/life-tether-spell.zip"

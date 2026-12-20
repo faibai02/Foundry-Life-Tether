@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "spells": [
+    "life-tether",
+    "fireball",
+    "arcane-shield",
+    "chain-lightning",
+    "bless",
+    "hold-person",
+    "witch-bolt",
+    "magic-missile",
+    "guiding-bolt",
+    "healing-word",
+    "cure-wounds",
+    "cone-of-cold",
+    "lightning-bolt",
+    "spirit-guardians",
+    "web",
+    "haste",
+    "vicious-mockery"
+  ]
+}

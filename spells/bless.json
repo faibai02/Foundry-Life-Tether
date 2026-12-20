@@ -1,0 +1,198 @@
+{
+  "id": "bless",
+  "name": "Bless",
+  "aliases": ["divine favor", "blessing"],
+  "school": "enchantment",
+  "level": 1,
+  "description": "You bless up to three creatures within range. Whenever a target makes an attack roll or a saving throw, it can add a d4 to the roll.",
+  "mechanics": {
+    "preset": "aura",
+    "baseLevel": 1,
+    "upcastBaseTargets": 3,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 1,
+    "durationSeconds": 60,
+    "durationRounds": 10,
+    "concentration": true,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "materialText": "a sprinkling of holy water"
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "ally",
+    "rangeFt": 30,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#fbbf24"
+    },
+    "dice": {
+      "enabled": false,
+      "formula": "",
+      "upcastDice": "",
+      "upcastStepLevels": 1,
+      "damageType": "radiant",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": false,
+      "ability": "wis",
+      "halfOnSave": false,
+      "defaultDc": 14
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "radiant",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 0,
+    "damageType": "radiant",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "bls-aura",
+          "name": "Golden Halo Aura",
+          "type": "aura",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 2000,
+          "persist": true,
+          "fadeIn": 240,
+          "fadeOut": 360,
+          "opacity": 0.72,
+          "blendMode": "lighter",
+          "color": "#fcd34d",
+          "secondaryColor": "#f59e0b",
+          "scale": 0.9,
+          "speed": 0.65,
+          "seed": 1101,
+          "zIndex": 14,
+          "radius": 44,
+          "rings": 2,
+          "runes": 8,
+          "rotationSpeed": 0.65,
+          "particles": 14,
+          "pulseAmount": 0.14,
+          "glow": 16
+        },
+        {
+          "id": "bls-burst",
+          "name": "Radiance Flash",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 680,
+          "persist": false,
+          "fadeIn": 30,
+          "fadeOut": 320,
+          "opacity": 0.75,
+          "blendMode": "lighter",
+          "color": "#fef08a",
+          "secondaryColor": "#f59e0b",
+          "scale": 0.75,
+          "speed": 1,
+          "seed": 1107,
+          "zIndex": 18,
+          "radius": 58,
+          "rings": 2,
+          "particles": 18,
+          "sparks": 12,
+          "glow": 18
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Bless Bestowed",
+        "accentColor": "#fbbf24",
+        "icon": "rune-circle.svg",
+        "textEffect": "glow-pulse",
+        "body": [
+          "**{{caster}}** blesses **{{targets}}** (Level {{level}}, Concentration).",
+          "Affected allies add **1d4** to attack rolls and saving throws for **{{duration}}**."
+        ],
+        "buttons": [
+          {
+            "id": "bls-btn-end",
+            "label": "End Bless",
+            "action": "breakEffect",
+            "style": "neutral",
+            "gmOnly": false
+          }
+        ]
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#fbbf24", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#fbbf24", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#fbbf24", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#fbbf24", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#fbbf24", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": {
+      "visuals": [
+        {
+          "id": "bls-end",
+          "name": "Blessing Fade",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 520,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 280,
+          "opacity": 0.55,
+          "blendMode": "lighter",
+          "color": "#fde68a",
+          "secondaryColor": "#d97706",
+          "scale": 0.65,
+          "speed": 0.9,
+          "seed": 1117,
+          "zIndex": 15,
+          "radius": 46,
+          "rings": 2,
+          "particles": 12,
+          "sparks": 6,
+          "glow": 12
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Bless Ended",
+        "accentColor": "#a16207",
+        "icon": "",
+        "textEffect": "fade-slide",
+        "body": ["The golden blessing on **{{target}}** fades away."],
+        "buttons": []
+      }
+    }
+  }
+}

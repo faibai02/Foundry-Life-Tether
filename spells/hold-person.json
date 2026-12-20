@@ -1,0 +1,198 @@
+{
+  "id": "hold-person",
+  "name": "Hold Person",
+  "aliases": ["paralyze", "binding chains"],
+  "school": "enchantment",
+  "level": 2,
+  "description": "Choose a humanoid within range. The target must succeed on a Wisdom saving throw or be paralyzed for the duration.",
+  "mechanics": {
+    "preset": "aura",
+    "baseLevel": 2,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 1,
+    "durationSeconds": 60,
+    "durationRounds": 10,
+    "concentration": true,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "materialText": "a small, straight piece of iron"
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "enemy",
+    "rangeFt": 60,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#a855f7"
+    },
+    "dice": {
+      "enabled": false,
+      "formula": "",
+      "upcastDice": "",
+      "upcastStepLevels": 1,
+      "damageType": "psychic",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": true,
+      "ability": "wis",
+      "halfOnSave": false,
+      "defaultDc": 15
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "psychic",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 0,
+    "damageType": "psychic",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "hp-rings",
+          "name": "Paralyzing Bind Rings",
+          "type": "aura",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 2000,
+          "persist": true,
+          "fadeIn": 160,
+          "fadeOut": 340,
+          "opacity": 0.85,
+          "blendMode": "lighter",
+          "color": "#c084fc",
+          "secondaryColor": "#6b21a8",
+          "scale": 0.95,
+          "speed": 0.5,
+          "seed": 1201,
+          "zIndex": 22,
+          "radius": 40,
+          "rings": 3,
+          "runes": 10,
+          "rotationSpeed": -0.45,
+          "particles": 12,
+          "pulseAmount": 0.08,
+          "glow": 16
+        },
+        {
+          "id": "hp-snap",
+          "name": "Shackle Snap Burst",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 620,
+          "persist": false,
+          "fadeIn": 25,
+          "fadeOut": 300,
+          "opacity": 0.82,
+          "blendMode": "lighter",
+          "color": "#d8b4fe",
+          "secondaryColor": "#7e22ce",
+          "scale": 0.8,
+          "speed": 1.1,
+          "seed": 1213,
+          "zIndex": 24,
+          "radius": 56,
+          "rings": 2,
+          "particles": 16,
+          "sparks": 14,
+          "glow": 18
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Hold Person",
+        "accentColor": "#a855f7",
+        "icon": "rune-circle.svg",
+        "textEffect": "fade-slide",
+        "body": [
+          "**{{caster}}** casts **Hold Person** (Level {{level}}, Concentration) on **{{targets}}**.",
+          "Wisdom saving throw required or the target is **paralyzed**."
+        ],
+        "buttons": [
+          {
+            "id": "hp-btn-end",
+            "label": "Release Hold",
+            "action": "breakEffect",
+            "style": "neutral",
+            "gmOnly": false
+          }
+        ]
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#a855f7", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#a855f7", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#a855f7", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#a855f7", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#a855f7", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": {
+      "visuals": [
+        {
+          "id": "hp-end",
+          "name": "Bonds Shatter",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 560,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 260,
+          "opacity": 0.72,
+          "blendMode": "lighter",
+          "color": "#e9d5ff",
+          "secondaryColor": "#7e22ce",
+          "scale": 0.75,
+          "speed": 1.2,
+          "seed": 1223,
+          "zIndex": 20,
+          "radius": 52,
+          "rings": 2,
+          "particles": 14,
+          "sparks": 12,
+          "glow": 14
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Hold Person Ended",
+        "accentColor": "#7e22ce",
+        "icon": "",
+        "textEffect": "fade-slide",
+        "body": ["The paralyzing hold on **{{target}}** shatters."],
+        "buttons": []
+      }
+    }
+  }
+}

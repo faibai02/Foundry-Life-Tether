@@ -1,0 +1,409 @@
+{
+  "id": "chain-lightning",
+  "name": "Chain Lightning",
+  "aliases": ["arc bolt", "storm chain"],
+  "school": "evocation",
+  "level": 6,
+  "description": "A ferocious bolt of branching lightning strikes a primary target and arcs outward to nearby foes. Upcasting chains to additional targets.",
+  "mechanics": {
+    "preset": "tether",
+    "baseLevel": 6,
+    "upcastBaseTargets": 3,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 1,
+    "durationSeconds": 0,
+    "durationRounds": 0,
+    "concentration": false,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "materialText": "a bit of fur, amber, glass, and three silver pins"
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "enemy",
+    "rangeFt": 150,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#ff6a1a"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "10d8",
+      "upcastDice": "",
+      "upcastStepLevels": 1,
+      "damageType": "lightning",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": true,
+      "ability": "dex",
+      "halfOnSave": true,
+      "defaultDc": 16
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "lightning",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 45,
+    "damageType": "lightning",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "cl-bolt",
+          "name": "Forked Lightning Bolt",
+          "type": "beam",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 760,
+          "persist": false,
+          "fadeIn": 25,
+          "fadeOut": 260,
+          "opacity": 1,
+          "blendMode": "lighter",
+          "color": "#5ad2ff",
+          "secondaryColor": "#2864ff",
+          "scale": 1.15,
+          "speed": 1.8,
+          "seed": 809,
+          "zIndex": 28,
+          "width": 10,
+          "strands": 5,
+          "turbulence": 1.85,
+          "particles": 24,
+          "pulseSpeed": 9,
+          "pulseAmount": 0.45,
+          "glow": 28
+        },
+        {
+          "id": "cl-orb-tex",
+          "name": "Impact Spark Orb",
+          "type": "texture",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 40,
+          "duration": 680,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 280,
+          "opacity": 0.96,
+          "blendMode": "lighter",
+          "color": "#b8f2ff",
+          "secondaryColor": "#2f7bff",
+          "scale": 1,
+          "speed": 1.4,
+          "seed": 811,
+          "zIndex": 32,
+          "textureFile": "spark-orb.svg",
+          "fitMode": "anchor",
+          "width": 118,
+          "height": 118,
+          "rotationSpeed": 2.4,
+          "scaleStart": 0.55,
+          "scaleEnd": 1.35,
+          "pulseAmount": 0.16,
+          "scrollX": 0,
+          "scrollY": 0,
+          "tint": "#a8eeff",
+          "spriteCols": 1,
+          "spriteRows": 1,
+          "spriteFps": 12
+        },
+        {
+          "id": "cl-burst",
+          "name": "Arc Discharge Burst",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 40,
+          "duration": 700,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 300,
+          "opacity": 0.92,
+          "blendMode": "lighter",
+          "color": "#6de0ff",
+          "secondaryColor": "#e6fbff",
+          "scale": 1,
+          "speed": 1.4,
+          "seed": 821,
+          "zIndex": 30,
+          "radius": 86,
+          "rings": 3,
+          "particles": 26,
+          "sparks": 34,
+          "glow": 24
+        }
+      ],
+      "texts": [
+        {
+          "id": "cl-cast-txt",
+          "name": "Shock Glitch Callout",
+          "enabled": false,
+          "text": "SHOCKED!",
+          "preset": "glitch",
+          "anchor": "target",
+          "offsetX": 0,
+          "offsetY": -58,
+          "delay": 30,
+          "duration": 1200,
+          "fadeIn": 40,
+          "fadeOut": 300,
+          "fontFamily": "Consolas, monospace",
+          "fontSize": 25,
+          "fontWeight": "800",
+          "color": "#eafcff",
+          "strokeColor": "#051936",
+          "strokeWidth": 4,
+          "glowColor": "#38b6ff",
+          "glowBlur": 18,
+          "letterSpacing": 3,
+          "floatDistance": 18,
+          "intensity": 1.35
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Chain Lightning Strike",
+        "accentColor": "#5ad2ff",
+        "icon": "spark-orb.svg",
+        "textEffect": "typewriter",
+        "body": [
+          "**{{caster}}** unleashes **Chain Lightning** at Level **{{level}}** (up to **{{maxTargets}}** targets).",
+          "Targets struck: **{{targets}}** for **{{damage}} {{damageType}}** damage."
+        ],
+        "buttons": [
+          {
+            "id": "cl-btn-apply",
+            "label": "Apply {{damage}} Lightning",
+            "action": "applyDamage",
+            "style": "primary",
+            "gmOnly": true
+          },
+          {
+            "id": "cl-btn-arc",
+            "label": "Replay Arc",
+            "action": "triggerEvent",
+            "style": "neutral",
+            "gmOnly": false,
+            "eventName": "onCast"
+          }
+        ]
+      }
+    },
+    "onNoTargets": {
+      "visuals": [],
+      "texts": [
+        {
+          "id": "cl-notgt-txt",
+          "name": "No Target",
+          "enabled": false,
+          "text": "NO TARGET",
+          "preset": "glitch",
+          "anchor": "caster",
+          "offsetX": 0,
+          "offsetY": -52,
+          "delay": 0,
+          "duration": 1000,
+          "fadeIn": 60,
+          "fadeOut": 260,
+          "fontFamily": "Consolas, monospace",
+          "fontSize": 18,
+          "fontWeight": "700",
+          "color": "#b8efff",
+          "strokeColor": "#071830",
+          "strokeWidth": 3,
+          "glowColor": "#38b6ff",
+          "glowBlur": 12,
+          "letterSpacing": 2,
+          "floatDistance": 10,
+          "intensity": 1
+        }
+      ],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#5ad2ff",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onTargetLimit": {
+      "visuals": [],
+      "texts": [
+        {
+          "id": "cl-limit-txt",
+          "name": "Chain Limit",
+          "enabled": false,
+          "text": "MAX {{maxTargets}} ARCS",
+          "preset": "popScale",
+          "anchor": "canvasTop",
+          "offsetX": 0,
+          "offsetY": 0,
+          "delay": 0,
+          "duration": 1250,
+          "fadeIn": 80,
+          "fadeOut": 300,
+          "fontFamily": "Consolas, monospace",
+          "fontSize": 19,
+          "fontWeight": "700",
+          "color": "#d6f6ff",
+          "strokeColor": "#08172e",
+          "strokeWidth": 3,
+          "glowColor": "#5ad2ff",
+          "glowBlur": 14,
+          "letterSpacing": 2,
+          "floatDistance": 8,
+          "intensity": 1
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Chain Limit Reached",
+        "accentColor": "#5ad2ff",
+        "icon": "",
+        "textEffect": "fade-slide",
+        "body": [
+          "At Level **{{level}}**, **{{spell}}** chains to at most **{{maxTargets}}** targets."
+        ],
+        "buttons": []
+      }
+    },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "cl-dmg-burst",
+          "name": "Static Overload",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 580,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 240,
+          "opacity": 0.95,
+          "blendMode": "lighter",
+          "color": "#73e6ff",
+          "secondaryColor": "#2864ff",
+          "scale": 0.9,
+          "speed": 1.6,
+          "seed": 839,
+          "zIndex": 32,
+          "radius": 68,
+          "rings": 2,
+          "particles": 18,
+          "sparks": 28,
+          "glow": 20
+        }
+      ],
+      "texts": [
+        {
+          "id": "cl-dmg-txt",
+          "name": "Lightning Damage",
+          "enabled": false,
+          "text": "-{{damage}} LIGHTNING",
+          "preset": "glitch",
+          "anchor": "target",
+          "offsetX": 0,
+          "offsetY": -46,
+          "delay": 0,
+          "duration": 1200,
+          "fadeIn": 40,
+          "fadeOut": 300,
+          "fontFamily": "Consolas, monospace",
+          "fontSize": 22,
+          "fontWeight": "700",
+          "color": "#d6f8ff",
+          "strokeColor": "#061530",
+          "strokeWidth": 3,
+          "glowColor": "#38b6ff",
+          "glowBlur": 14,
+          "letterSpacing": 1.5,
+          "floatDistance": 32,
+          "intensity": 1.2
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Overload Damage",
+        "accentColor": "#5ad2ff",
+        "icon": "",
+        "textEffect": "typewriter",
+        "body": [
+          "**{{target}}** suffers **{{damage}} {{damageType}}** damage from the arcing surge."
+        ],
+        "buttons": []
+      }
+    },
+    "onLosBreak": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#5ad2ff",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onLosRestore": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#5ad2ff",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onEnd": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#5ad2ff",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    }
+  }
+}

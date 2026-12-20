@@ -1,0 +1,171 @@
+{
+  "id": "web",
+  "name": "Web",
+  "aliases": ["spider web", "silk snare"],
+  "school": "conjuration",
+  "level": 2,
+  "description": "You conjure a mass of thick, sticky webbing in a 20-foot cube. Each creature in the area must make a Dexterity saving throw or be restrained.",
+  "mechanics": {
+    "preset": "burst",
+    "baseLevel": 2,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 0,
+    "durationSeconds": 3600,
+    "durationRounds": 600,
+    "concentration": true,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "materialText": "a bit of spiderweb"
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "any",
+    "rangeFt": 60,
+    "aoe": {
+      "enabled": true,
+      "shape": "cube",
+      "sizeFt": 20,
+      "widthFt": 20,
+      "color": "#cbd5e1"
+    },
+    "dice": {
+      "enabled": false,
+      "formula": "",
+      "upcastDice": "",
+      "upcastStepLevels": 1,
+      "damageType": "bludgeoning",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": true,
+      "ability": "dex",
+      "halfOnSave": false,
+      "defaultDc": 15
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "bludgeoning",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 0,
+    "damageType": "bludgeoning",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "web-aura",
+          "name": "Sticky Web Field",
+          "type": "aura",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 2200,
+          "persist": true,
+          "fadeIn": 200,
+          "fadeOut": 360,
+          "opacity": 0.65,
+          "blendMode": "screen",
+          "color": "#e2e8f0",
+          "secondaryColor": "#94a3b8",
+          "scale": 1.0,
+          "speed": 0.18,
+          "seed": 2101,
+          "zIndex": 12,
+          "radius": 96,
+          "rings": 4,
+          "runes": 12,
+          "rotationSpeed": 0.08,
+          "particles": 24,
+          "pulseAmount": 0.04,
+          "glow": 10
+        },
+        {
+          "id": "web-burst",
+          "name": "Silk Spray",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 620,
+          "persist": false,
+          "fadeIn": 30,
+          "fadeOut": 300,
+          "opacity": 0.68,
+          "blendMode": "screen",
+          "color": "#f1f5f9",
+          "secondaryColor": "#64748b",
+          "scale": 0.9,
+          "speed": 1.0,
+          "seed": 2111,
+          "zIndex": 16,
+          "radius": 92,
+          "rings": 2,
+          "particles": 22,
+          "sparks": 16,
+          "glow": 10
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Web Conjured",
+        "accentColor": "#cbd5e1",
+        "icon": "rune-circle.svg",
+        "textEffect": "fade-slide",
+        "body": [
+          "**{{caster}}** fills a 20-foot cube with sticky **Web** (Concentration).",
+          "Targets caught in the area must make a Dexterity saving throw or be **restrained**."
+        ],
+        "buttons": [
+          {
+            "id": "web-btn-end",
+            "label": "Clear Web",
+            "action": "breakEffect",
+            "style": "neutral",
+            "gmOnly": false
+          }
+        ]
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#cbd5e1", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#cbd5e1", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#cbd5e1", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#cbd5e1", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#cbd5e1", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Web Cleared",
+        "accentColor": "#64748b",
+        "icon": "",
+        "textEffect": "fade-slide",
+        "body": ["The conjured webbing tears apart and dissolves."],
+        "buttons": []
+      }
+    }
+  }
+}

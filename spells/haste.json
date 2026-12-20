@@ -1,0 +1,171 @@
+{
+  "id": "haste",
+  "name": "Haste",
+  "aliases": ["quicken", "temporal surge"],
+  "school": "transmutation",
+  "level": 3,
+  "description": "Choose a willing creature within range. Its speed is doubled, it gains a +2 bonus to AC, and it gains an additional action on each of its turns.",
+  "mechanics": {
+    "preset": "aura",
+    "baseLevel": 3,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 0,
+    "durationSeconds": 60,
+    "durationRounds": 10,
+    "concentration": true,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "materialText": "a shaving of licorice root"
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 2,
+    "autoHit": false,
+    "targetFilter": "ally",
+    "rangeFt": 30,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#06b6d4"
+    },
+    "dice": {
+      "enabled": false,
+      "formula": "",
+      "upcastDice": "",
+      "upcastStepLevels": 1,
+      "damageType": "force",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": false,
+      "ability": "con",
+      "halfOnSave": false,
+      "defaultDc": 14
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "force",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 0,
+    "damageType": "force",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "hst-aura",
+          "name": "Temporal Speed Rings",
+          "type": "aura",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 1800,
+          "persist": true,
+          "fadeIn": 120,
+          "fadeOut": 300,
+          "opacity": 0.85,
+          "blendMode": "lighter",
+          "color": "#22d3ee",
+          "secondaryColor": "#facc15",
+          "scale": 0.95,
+          "speed": 2.2,
+          "seed": 2201,
+          "zIndex": 20,
+          "radius": 46,
+          "rings": 3,
+          "runes": 8,
+          "rotationSpeed": 2.4,
+          "particles": 20,
+          "pulseAmount": 0.16,
+          "glow": 20
+        },
+        {
+          "id": "hst-slash",
+          "name": "Afterimage Sweep",
+          "type": "slash",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 20,
+          "duration": 440,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 200,
+          "opacity": 0.92,
+          "blendMode": "lighter",
+          "color": "#e0f2fe",
+          "secondaryColor": "#06b6d4",
+          "scale": 1.0,
+          "speed": 1.8,
+          "seed": 2209,
+          "zIndex": 24,
+          "radius": 58,
+          "arcDeg": 290,
+          "thickness": 9,
+          "sparks": 18,
+          "glow": 18
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Haste Activated",
+        "accentColor": "#06b6d4",
+        "icon": "spark-orb.svg",
+        "textEffect": "shimmer",
+        "body": [
+          "**{{caster}}** accelerates **{{targets}}** with **Haste** (Concentration).",
+          "Grants **+2 AC**, doubled speed, and an extra action."
+        ],
+        "buttons": [
+          {
+            "id": "hst-btn-end",
+            "label": "End Haste",
+            "action": "breakEffect",
+            "style": "neutral",
+            "gmOnly": false
+          }
+        ]
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#06b6d4", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#06b6d4", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#06b6d4", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#06b6d4", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#06b6d4", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Haste Ended",
+        "accentColor": "#0e7490",
+        "icon": "",
+        "textEffect": "fade-slide",
+        "body": ["**{{target}}** slows back to normal time and briefly feels lethargic."],
+        "buttons": []
+      }
+    }
+  }
+}

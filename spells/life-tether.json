@@ -1,0 +1,663 @@
+{
+  "id": "life-tether",
+  "name": "Life Tether",
+  "aliases": [
+    "blood tether",
+    "vital link",
+    "soul siphon"
+  ],
+  "school": "necromancy",
+  "level": 2,
+  "description": "Bind your life force to one or more creatures with a pulsing emerald tether. Whenever the caster takes damage, half is siphoned to each tethered target as necrotic damage.",
+  "mechanics": {
+    "preset": "tether",
+    "baseLevel": 2,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 2,
+    "upcastExtraTargets": 1,
+    "durationSeconds": 60,
+    "durationRounds": 10,
+    "concentration": true,
+    "trackLineOfSight": true,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "materialText": ""
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "enemy",
+    "overlayColors": {
+      "losBlockedColor": "#ff6b2b",
+      "rangeRingColor": "#39ff88",
+      "targetPickColor": "#39ff88"
+    },
+    "rangeFt": 60,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#39ff88"
+    },
+    "dice": {
+      "enabled": false,
+      "formula": "",
+      "upcastDice": "",
+      "upcastStepLevels": 1,
+      "damageType": "necrotic",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": true,
+      "ability": "wis",
+      "halfOnSave": false,
+      "defaultDc": 14
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": true,
+      "percent": 50,
+      "damageType": "necrotic",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 0,
+    "damageType": "necrotic",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "lt-beam",
+          "name": "Necrotic Tether Beam",
+          "type": "beam",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 1800,
+          "persist": true,
+          "fadeIn": 240,
+          "fadeOut": 320,
+          "opacity": 0.7,
+          "blendMode": "screen",
+          "color": "#0d7738",
+          "secondaryColor": "#041b10",
+          "scale": 0.3,
+          "speed": 1.15,
+          "seed": 202,
+          "zIndex": 20,
+          "width": 9,
+          "strands": 4,
+          "turbulence": 0.55,
+          "particles": 26,
+          "pulseSpeed": 3.4,
+          "pulseAmount": 0.28,
+          "glow": 22
+        },
+        {
+          "id": "lt-caster-ring",
+          "name": "Caster Anchor Ring",
+          "type": "aura",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 2000,
+          "persist": true,
+          "fadeIn": 260,
+          "fadeOut": 320,
+          "opacity": 0.2,
+          "blendMode": "lighter",
+          "color": "#083c01",
+          "secondaryColor": "#174200",
+          "scale": 0.5,
+          "speed": 0.1,
+          "seed": 211,
+          "zIndex": 12,
+          "radius": 44,
+          "rings": 2,
+          "runes": 8,
+          "rotationSpeed": 0.9,
+          "particles": 10,
+          "pulseAmount": 0.14,
+          "glow": 14
+        },
+        {
+          "id": "lt-target-ring",
+          "name": "Target Bind Ring",
+          "type": "aura",
+          "enabled": true,
+          "anchor": "target",
+          "to": "caster",
+          "delay": 100,
+          "duration": 2000,
+          "persist": true,
+          "fadeIn": 260,
+          "fadeOut": 320,
+          "opacity": 0.3,
+          "blendMode": "lighter",
+          "color": "#5eff9f",
+          "secondaryColor": "#0e7540",
+          "scale": 0.55,
+          "speed": 0.5,
+          "seed": 223,
+          "zIndex": 12,
+          "radius": 42,
+          "rings": 2,
+          "runes": 6,
+          "rotationSpeed": -1.1,
+          "particles": 10,
+          "pulseAmount": 0.16,
+          "glow": 14
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Life Tether Linked",
+        "accentColor": "#39ff88",
+        "icon": "spark-orb.svg",
+        "textEffect": "glow-pulse",
+        "body": [
+          "**{{caster}}** binds **{{targets}}** with a pulsing *Life Tether* (Level {{level}}).",
+          "Duration: **{{duration}}** (Concentration). Half of damage dealt to the caster transfers as necrotic damage."
+        ],
+        "buttons": [
+          {
+            "id": "lt-btn-end",
+            "label": "Break Tether",
+            "action": "breakEffect",
+            "style": "neutral",
+            "gmOnly": false
+          }
+        ]
+      }
+    },
+    "onNoTargets": {
+      "visuals": [
+        {
+          "id": "lt-notgt-burst",
+          "name": "Fizzle Ring",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 650,
+          "persist": false,
+          "fadeIn": 30,
+          "fadeOut": 260,
+          "opacity": 0.65,
+          "blendMode": "screen",
+          "color": "#5f8c73",
+          "secondaryColor": "#283d33",
+          "scale": 0.8,
+          "speed": 1,
+          "seed": 230,
+          "zIndex": 15,
+          "radius": 58,
+          "rings": 2,
+          "particles": 12,
+          "sparks": 6,
+          "glow": 10
+        }
+      ],
+      "texts": [
+        {
+          "id": "lt-notgt-txt",
+          "name": "No Target Warning",
+          "enabled": false,
+          "text": "NO TARGET",
+          "preset": "shake",
+          "anchor": "caster",
+          "offsetX": 0,
+          "offsetY": -58,
+          "delay": 0,
+          "duration": 1200,
+          "fadeIn": 80,
+          "fadeOut": 320,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 18,
+          "fontWeight": "700",
+          "color": "#ffd18a",
+          "strokeColor": "#1f1204",
+          "strokeWidth": 3,
+          "glowColor": "#ff9e2b",
+          "glowBlur": 10,
+          "letterSpacing": 2,
+          "floatDistance": 12,
+          "intensity": 0.9
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "No Valid Targets",
+        "accentColor": "#f0a93e",
+        "icon": "",
+        "textEffect": "fade-slide",
+        "body": [
+          "**{{caster}}** attempted to cast **{{spell}}**, but no creature was targeted."
+        ],
+        "buttons": []
+      }
+    },
+    "onTargetLimit": {
+      "visuals": [],
+      "texts": [
+        {
+          "id": "lt-limit-txt",
+          "name": "Target Limit Notice",
+          "enabled": false,
+          "text": "MAX {{maxTargets}} TARGETS",
+          "preset": "popScale",
+          "anchor": "canvasTop",
+          "offsetX": 0,
+          "offsetY": 0,
+          "delay": 0,
+          "duration": 1400,
+          "fadeIn": 100,
+          "fadeOut": 340,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 19,
+          "fontWeight": "700",
+          "color": "#ffe29e",
+          "strokeColor": "#1c1304",
+          "strokeWidth": 3,
+          "glowColor": "#f59e0b",
+          "glowBlur": 12,
+          "letterSpacing": 2,
+          "floatDistance": 10,
+          "intensity": 1
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Target Limit Exceeded",
+        "accentColor": "#f59e0b",
+        "icon": "",
+        "textEffect": "fade-slide",
+        "body": [
+          "At Level **{{level}}**, **{{spell}}** can link at most **{{maxTargets}}** target(s). Only the first {{maxTargets}} were bound."
+        ],
+        "buttons": []
+      }
+    },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "lt-dmg-beam",
+          "name": "Crimson Surge Beam",
+          "type": "beam",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 900,
+          "persist": false,
+          "fadeIn": 50,
+          "fadeOut": 360,
+          "opacity": 1,
+          "blendMode": "lighter",
+          "color": "#ff2e5b",
+          "secondaryColor": "#ff9e2b",
+          "scale": 1.15,
+          "speed": 2.4,
+          "seed": 313,
+          "zIndex": 35,
+          "width": 13,
+          "strands": 5,
+          "turbulence": 0.95,
+          "particles": 34,
+          "pulseSpeed": 6.5,
+          "pulseAmount": 0.35,
+          "glow": 28
+        },
+        {
+          "id": "lt-dmg-burst",
+          "name": "Siphon Impact Burst",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 120,
+          "duration": 720,
+          "persist": false,
+          "fadeIn": 30,
+          "fadeOut": 320,
+          "opacity": 0.95,
+          "blendMode": "lighter",
+          "color": "#ff244e",
+          "secondaryColor": "#ff8f70",
+          "scale": 1,
+          "speed": 1.2,
+          "seed": 319,
+          "zIndex": 38,
+          "radius": 68,
+          "rings": 3,
+          "particles": 26,
+          "sparks": 16,
+          "glow": 22
+        }
+      ],
+      "texts": [
+        {
+          "id": "lt-dmg-txt",
+          "name": "Transfer Damage Number",
+          "enabled": false,
+          "text": "-{{damage}} NECROTIC",
+          "preset": "floatUp",
+          "anchor": "target",
+          "offsetX": 0,
+          "offsetY": -46,
+          "delay": 100,
+          "duration": 1400,
+          "fadeIn": 80,
+          "fadeOut": 400,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 24,
+          "fontWeight": "700",
+          "color": "#ff8fa3",
+          "strokeColor": "#1f0409",
+          "strokeWidth": 3,
+          "glowColor": "#ff1e4d",
+          "glowBlur": 16,
+          "letterSpacing": 1.5,
+          "floatDistance": 48,
+          "intensity": 1.2
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Life Tether Damage Transfer",
+        "accentColor": "#ff3358",
+        "icon": "spark-orb.svg",
+        "textEffect": "shake",
+        "body": [
+          "**{{caster}}** suffered **{{incomingDamage}}** damage while tethered to **{{target}}**.",
+          "Transfer amount: **{{damage}} {{damageType}}** damage."
+        ],
+        "buttons": [
+          {
+            "id": "lt-btn-apply-dmg",
+            "label": "Apply {{damage}} Damage",
+            "action": "applyDamage",
+            "style": "danger",
+            "gmOnly": true
+          },
+          {
+            "id": "lt-btn-break-dmg",
+            "label": "Break Tether",
+            "action": "breakEffect",
+            "style": "neutral",
+            "gmOnly": true
+          }
+        ]
+      }
+    },
+    "onLosBreak": {
+      "visuals": [
+        {
+          "id": "lt-losb-beam",
+          "name": "Strained Tether",
+          "type": "beam",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 950,
+          "persist": false,
+          "fadeIn": 40,
+          "fadeOut": 420,
+          "opacity": 0.9,
+          "blendMode": "lighter",
+          "color": "#ffae2b",
+          "secondaryColor": "#d93b2b",
+          "scale": 1,
+          "speed": 2.2,
+          "seed": 401,
+          "zIndex": 32,
+          "width": 7,
+          "strands": 3,
+          "turbulence": 1.35,
+          "particles": 18,
+          "pulseSpeed": 7,
+          "pulseAmount": 0.4,
+          "glow": 18
+        }
+      ],
+      "texts": [
+        {
+          "id": "lt-losb-txt",
+          "name": "LoS Broken Alert",
+          "enabled": false,
+          "text": "LINE OF SIGHT LOST",
+          "preset": "shake",
+          "anchor": "midpoint",
+          "offsetX": 0,
+          "offsetY": -40,
+          "delay": 0,
+          "duration": 1600,
+          "fadeIn": 60,
+          "fadeOut": 380,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 20,
+          "fontWeight": "700",
+          "color": "#ffd185",
+          "strokeColor": "#241002",
+          "strokeWidth": 3,
+          "glowColor": "#ff6a2b",
+          "glowBlur": 14,
+          "letterSpacing": 2,
+          "floatDistance": 10,
+          "intensity": 1.3
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Line of Sight Broken",
+        "accentColor": "#ff8f2b",
+        "icon": "",
+        "textEffect": "shake",
+        "body": [
+          "The line of sight between **{{caster}}** and **{{target}}** is blocked by an obstacle.",
+          "Choose whether to sever the tether or allow the link to persist."
+        ],
+        "buttons": [
+          {
+            "id": "lt-btn-los-break",
+            "label": "Break Tether",
+            "action": "breakEffect",
+            "style": "danger",
+            "gmOnly": true
+          },
+          {
+            "id": "lt-btn-los-allow",
+            "label": "Allow Link",
+            "action": "allowLos",
+            "style": "success",
+            "gmOnly": true
+          }
+        ]
+      }
+    },
+    "onLosRestore": {
+      "visuals": [
+        {
+          "id": "lt-losr-beam",
+          "name": "Restored Tether Pulse",
+          "type": "beam",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 780,
+          "persist": false,
+          "fadeIn": 60,
+          "fadeOut": 300,
+          "opacity": 0.9,
+          "blendMode": "lighter",
+          "color": "#5effb0",
+          "secondaryColor": "#1bb36e",
+          "scale": 1,
+          "speed": 1.6,
+          "seed": 419,
+          "zIndex": 32,
+          "width": 10,
+          "strands": 3,
+          "turbulence": 0.4,
+          "particles": 22,
+          "pulseSpeed": 4.2,
+          "pulseAmount": 0.25,
+          "glow": 20
+        }
+      ],
+      "texts": [
+        {
+          "id": "lt-losr-txt",
+          "name": "LoS Restored Label",
+          "enabled": false,
+          "text": "TETHER RESTORED",
+          "preset": "fadeGlow",
+          "anchor": "midpoint",
+          "offsetX": 0,
+          "offsetY": -40,
+          "delay": 0,
+          "duration": 1200,
+          "fadeIn": 120,
+          "fadeOut": 340,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 18,
+          "fontWeight": "700",
+          "color": "#d6ffea",
+          "strokeColor": "#05190f",
+          "strokeWidth": 3,
+          "glowColor": "#39ff88",
+          "glowBlur": 14,
+          "letterSpacing": 2,
+          "floatDistance": 18,
+          "intensity": 1
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Line of Sight Restored",
+        "accentColor": "#39ff88",
+        "icon": "",
+        "textEffect": "fade-slide",
+        "body": [
+          "Line of sight between **{{caster}}** and **{{target}}** is clear once again."
+        ],
+        "buttons": []
+      }
+    },
+    "onEnd": {
+      "visuals": [
+        {
+          "id": "lt-end-burst-c",
+          "name": "Caster Dissolve Burst",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 780,
+          "persist": false,
+          "fadeIn": 30,
+          "fadeOut": 380,
+          "opacity": 0.85,
+          "blendMode": "lighter",
+          "color": "#39ff88",
+          "secondaryColor": "#147548",
+          "scale": 0.9,
+          "speed": 1,
+          "seed": 503,
+          "zIndex": 25,
+          "radius": 62,
+          "rings": 2,
+          "particles": 22,
+          "sparks": 12,
+          "glow": 16
+        },
+        {
+          "id": "lt-end-burst-t",
+          "name": "Target Dissolve Burst",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "caster",
+          "delay": 40,
+          "duration": 780,
+          "persist": false,
+          "fadeIn": 30,
+          "fadeOut": 380,
+          "opacity": 0.85,
+          "blendMode": "lighter",
+          "color": "#39ff88",
+          "secondaryColor": "#147548",
+          "scale": 0.9,
+          "speed": 1,
+          "seed": 509,
+          "zIndex": 25,
+          "radius": 62,
+          "rings": 2,
+          "particles": 22,
+          "sparks": 12,
+          "glow": 16
+        }
+      ],
+      "texts": [
+        {
+          "id": "lt-end-txt",
+          "name": "Tether Severed Text",
+          "enabled": false,
+          "text": "TETHER ENDED",
+          "preset": "floatUp",
+          "anchor": "midpoint",
+          "offsetX": 0,
+          "offsetY": -36,
+          "delay": 0,
+          "duration": 1200,
+          "fadeIn": 100,
+          "fadeOut": 420,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 18,
+          "fontWeight": "700",
+          "color": "#b8f7d4",
+          "strokeColor": "#07140d",
+          "strokeWidth": 3,
+          "glowColor": "#39ff88",
+          "glowBlur": 10,
+          "letterSpacing": 2,
+          "floatDistance": 28,
+          "intensity": 0.9
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Life Tether Ended",
+        "accentColor": "#538a6d",
+        "icon": "",
+        "textEffect": "fade-slide",
+        "body": [
+          "The *Life Tether* between **{{caster}}** and **{{target}}** dissolves into emerald mist."
+        ],
+        "buttons": []
+      }
+    }
+  }
+}

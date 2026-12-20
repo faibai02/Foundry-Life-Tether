@@ -1,0 +1,187 @@
+{
+  "id": "magic-missile",
+  "name": "Magic Missile",
+  "aliases": ["force darts", "arcane bolts"],
+  "school": "evocation",
+  "level": 1,
+  "description": "You create three glowing darts of magical force. Each dart hits a creature of your choice automatically and deals 1d4+1 force damage.",
+  "mechanics": {
+    "preset": "projectile",
+    "baseLevel": 1,
+    "upcastBaseTargets": 3,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 1,
+    "durationSeconds": 0,
+    "durationRounds": 0,
+    "concentration": false,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "materialText": ""
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": true,
+    "targetFilter": "enemy",
+    "rangeFt": 120,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#e879f9"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "1d4+1",
+      "upcastDice": "",
+      "upcastStepLevels": 1,
+      "damageType": "force",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": false,
+      "ability": "dex",
+      "halfOnSave": false,
+      "defaultDc": 14
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "force",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 4,
+    "damageType": "force",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "mm-dart",
+          "name": "Homing Force Dart",
+          "type": "projectile",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 420,
+          "persist": false,
+          "fadeIn": 25,
+          "fadeOut": 70,
+          "opacity": 1,
+          "blendMode": "lighter",
+          "color": "#e879f9",
+          "secondaryColor": "#a855f7",
+          "scale": 0.78,
+          "speed": 1.6,
+          "seed": 1401,
+          "zIndex": 26,
+          "radius": 9,
+          "trailLength": 0.52,
+          "arcHeight": 58,
+          "particles": 20,
+          "glow": 20
+        },
+        {
+          "id": "mm-burst",
+          "name": "Force Dart Impact",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 380,
+          "duration": 420,
+          "persist": false,
+          "fadeIn": 15,
+          "fadeOut": 210,
+          "opacity": 0.9,
+          "blendMode": "lighter",
+          "color": "#f5d0fe",
+          "secondaryColor": "#c026d3",
+          "scale": 0.65,
+          "speed": 1.35,
+          "seed": 1409,
+          "zIndex": 28,
+          "radius": 44,
+          "rings": 2,
+          "particles": 16,
+          "sparks": 14,
+          "glow": 18
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Magic Missile",
+        "accentColor": "#e879f9",
+        "icon": "spark-orb.svg",
+        "textEffect": "shimmer",
+        "body": [
+          "**{{caster}}** fires homing darts of pure force at **{{targets}}** (Auto-Hit, **{{damage}} {{damageType}}**)."
+        ],
+        "buttons": [
+          {
+            "id": "mm-btn-apply",
+            "label": "Apply {{damage}} Force",
+            "action": "applyDamage",
+            "style": "danger",
+            "gmOnly": true
+          }
+        ]
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#e879f9", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#e879f9", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "mm-dmg",
+          "name": "Force Ping",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 380,
+          "persist": false,
+          "fadeIn": 15,
+          "fadeOut": 190,
+          "opacity": 0.85,
+          "blendMode": "lighter",
+          "color": "#f0abfc",
+          "secondaryColor": "#9333ea",
+          "scale": 0.6,
+          "speed": 1.4,
+          "seed": 1423,
+          "zIndex": 30,
+          "radius": 40,
+          "rings": 2,
+          "particles": 12,
+          "sparks": 10,
+          "glow": 14
+        }
+      ],
+      "texts": [],
+      "chat": { "enabled": false, "title": "", "accentColor": "#e879f9", "icon": "", "textEffect": "none", "body": [], "buttons": [] }
+    },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#e879f9", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#e879f9", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#e879f9", "icon": "", "textEffect": "none", "body": [], "buttons": [] } }
+  }
+}

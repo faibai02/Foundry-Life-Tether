@@ -1,0 +1,179 @@
+{
+  "id": "guiding-bolt",
+  "name": "Guiding Bolt",
+  "aliases": ["radiant lance", "star bolt"],
+  "school": "evocation",
+  "level": 1,
+  "description": "A flash of light streaks toward a creature of your choice within range. On a hit, the target takes 4d6 radiant damage and the next attack against it has advantage.",
+  "mechanics": {
+    "preset": "projectile",
+    "baseLevel": 1,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 0,
+    "durationSeconds": 6,
+    "durationRounds": 1,
+    "concentration": false,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "materialText": ""
+    },
+    "attackRoll": {
+      "enabled": true,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "enemy",
+    "rangeFt": 120,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#fde047"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "4d6",
+      "upcastDice": "1d6",
+      "upcastStepLevels": 1,
+      "damageType": "radiant",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": false,
+      "ability": "dex",
+      "halfOnSave": false,
+      "defaultDc": 14
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "radiant",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 14,
+    "damageType": "radiant",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "gb-proj",
+          "name": "Radiant Bolt",
+          "type": "projectile",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 460,
+          "persist": false,
+          "fadeIn": 25,
+          "fadeOut": 70,
+          "opacity": 1,
+          "blendMode": "lighter",
+          "color": "#fef08a",
+          "secondaryColor": "#f59e0b",
+          "scale": 1.0,
+          "speed": 1.5,
+          "seed": 1501,
+          "zIndex": 26,
+          "radius": 12,
+          "trailLength": 0.48,
+          "arcHeight": 12,
+          "particles": 26,
+          "glow": 24
+        },
+        {
+          "id": "gb-burst",
+          "name": "Solar Flare Burst",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 420,
+          "duration": 680,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 300,
+          "opacity": 0.96,
+          "blendMode": "lighter",
+          "color": "#fffbeb",
+          "secondaryColor": "#facc15",
+          "scale": 0.95,
+          "speed": 1.25,
+          "seed": 1511,
+          "zIndex": 30,
+          "radius": 78,
+          "rings": 3,
+          "particles": 28,
+          "sparks": 24,
+          "glow": 24
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Guiding Bolt",
+        "accentColor": "#facc15",
+        "icon": "spark-orb.svg",
+        "textEffect": "glow-pulse",
+        "body": [
+          "**{{caster}}** hurls a searing **Guiding Bolt** (Level {{level}}) at **{{targets}}**."
+        ],
+        "buttons": []
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#facc15", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#facc15", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "gb-dmg",
+          "name": "Starlight Burst",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 520,
+          "persist": false,
+          "fadeIn": 15,
+          "fadeOut": 250,
+          "opacity": 0.9,
+          "blendMode": "lighter",
+          "color": "#fef08a",
+          "secondaryColor": "#f59e0b",
+          "scale": 0.8,
+          "speed": 1.3,
+          "seed": 1523,
+          "zIndex": 32,
+          "radius": 58,
+          "rings": 2,
+          "particles": 18,
+          "sparks": 14,
+          "glow": 18
+        }
+      ],
+      "texts": [],
+      "chat": { "enabled": false, "title": "", "accentColor": "#facc15", "icon": "", "textEffect": "none", "body": [], "buttons": [] }
+    },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#facc15", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#facc15", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#facc15", "icon": "", "textEffect": "none", "body": [], "buttons": [] } }
+  }
+}

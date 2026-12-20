@@ -1,0 +1,150 @@
+{
+  "id": "healing-word",
+  "name": "Healing Word",
+  "aliases": ["word of healing", "mend"],
+  "school": "evocation",
+  "level": 1,
+  "description": "A creature of your choice within range regains hit points equal to 1d4 plus your spellcasting ability modifier.",
+  "mechanics": {
+    "preset": "aura",
+    "baseLevel": 1,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 0,
+    "durationSeconds": 0,
+    "durationRounds": 0,
+    "concentration": false,
+    "trackLineOfSight": false,
+    "castingTime": "bonus",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "materialText": ""
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": true
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "ally",
+    "rangeFt": 60,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#4ade80"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "1d4+4",
+      "upcastDice": "1d4",
+      "upcastStepLevels": 1,
+      "damageType": "healing",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": false,
+      "ability": "wis",
+      "halfOnSave": false,
+      "defaultDc": 14
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "healing",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 6,
+    "damageType": "healing",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "hw-aura",
+          "name": "Restorative Bloom",
+          "type": "aura",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 900,
+          "persist": false,
+          "fadeIn": 120,
+          "fadeOut": 380,
+          "opacity": 0.85,
+          "blendMode": "lighter",
+          "color": "#4ade80",
+          "secondaryColor": "#bef264",
+          "scale": 0.85,
+          "speed": 1.1,
+          "seed": 1601,
+          "zIndex": 22,
+          "radius": 44,
+          "rings": 2,
+          "runes": 6,
+          "rotationSpeed": 1.2,
+          "particles": 18,
+          "pulseAmount": 0.18,
+          "glow": 18
+        },
+        {
+          "id": "hw-burst",
+          "name": "Vital Pulse",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 60,
+          "duration": 620,
+          "persist": false,
+          "fadeIn": 30,
+          "fadeOut": 280,
+          "opacity": 0.78,
+          "blendMode": "lighter",
+          "color": "#86efac",
+          "secondaryColor": "#22c55e",
+          "scale": 0.75,
+          "speed": 1.0,
+          "seed": 1609,
+          "zIndex": 24,
+          "radius": 52,
+          "rings": 2,
+          "particles": 16,
+          "sparks": 8,
+          "glow": 16
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Healing Word",
+        "accentColor": "#22c55e",
+        "icon": "spark-orb.svg",
+        "textEffect": "fade-slide",
+        "body": [
+          "**{{caster}}** speaks a *Healing Word* (Bonus Action) restoring **{{damage}} HP** to **{{targets}}**."
+        ],
+        "buttons": []
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#22c55e", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#22c55e", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#22c55e", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#22c55e", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#22c55e", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#22c55e", "icon": "", "textEffect": "none", "body": [], "buttons": [] } }
+  }
+}
