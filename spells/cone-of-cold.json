@@ -1,0 +1,180 @@
+{
+  "id": "cone-of-cold",
+  "name": "Cone of Cold",
+  "aliases": ["frost cone", "arctic blast"],
+  "school": "evocation",
+  "level": 5,
+  "description": "A blast of cold air erupts from your hands in a 60-foot cone. Each creature in the area must make a Constitution saving throw, taking 8d8 cold damage on a failed save, or half as much on a success.",
+  "mechanics": {
+    "preset": "burst",
+    "baseLevel": 5,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 0,
+    "durationSeconds": 0,
+    "durationRounds": 0,
+    "concentration": false,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "materialText": "a small crystal or glass cone"
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "any",
+    "rangeFt": 0,
+    "aoe": {
+      "enabled": true,
+      "shape": "cone",
+      "sizeFt": 60,
+      "widthFt": 5,
+      "color": "#38bdf8"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "8d8",
+      "upcastDice": "1d8",
+      "upcastStepLevels": 1,
+      "damageType": "cold",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": true,
+      "ability": "con",
+      "halfOnSave": true,
+      "defaultDc": 15
+    },
+    "friendlyFire": {
+      "allowSculptSpells": true,
+      "allowCarefulSpell": true
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "cold",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 36,
+    "damageType": "cold",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "coc-cone",
+          "name": "Blizzard Cone",
+          "type": "cone",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 1050,
+          "persist": false,
+          "fadeIn": 40,
+          "fadeOut": 420,
+          "opacity": 0.96,
+          "blendMode": "lighter",
+          "color": "#38bdf8",
+          "secondaryColor": "#e0f2fe",
+          "scale": 1.15,
+          "speed": 1.3,
+          "seed": 1801,
+          "zIndex": 26,
+          "length": 280,
+          "angleDeg": 53,
+          "waves": 5,
+          "particles": 52,
+          "glow": 24
+        },
+        {
+          "id": "coc-burst",
+          "name": "Frost Nova",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 140,
+          "duration": 780,
+          "persist": false,
+          "fadeIn": 30,
+          "fadeOut": 360,
+          "opacity": 0.72,
+          "blendMode": "lighter",
+          "color": "#bae6fd",
+          "secondaryColor": "#0284c7",
+          "scale": 0.9,
+          "speed": 1.1,
+          "seed": 1811,
+          "zIndex": 28,
+          "radius": 84,
+          "rings": 3,
+          "particles": 30,
+          "sparks": 22,
+          "glow": 20
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Cone of Cold",
+        "accentColor": "#38bdf8",
+        "icon": "spark-orb.svg",
+        "textEffect": "shimmer",
+        "body": [
+          "**{{caster}}** unleashes a howling **Cone of Cold** (Level {{level}}).",
+          "Base impact: **{{damage}} {{damageType}}** damage (Constitution save for half)."
+        ],
+        "buttons": []
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#38bdf8", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#38bdf8", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "coc-dmg",
+          "name": "Frost Shatter",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 560,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 260,
+          "opacity": 0.85,
+          "blendMode": "lighter",
+          "color": "#7dd3fc",
+          "secondaryColor": "#0369a1",
+          "scale": 0.78,
+          "speed": 1.2,
+          "seed": 1823,
+          "zIndex": 30,
+          "radius": 58,
+          "rings": 2,
+          "particles": 18,
+          "sparks": 14,
+          "glow": 18
+        }
+      ],
+      "texts": [],
+      "chat": { "enabled": false, "title": "", "accentColor": "#38bdf8", "icon": "", "textEffect": "none", "body": [], "buttons": [] }
+    },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#38bdf8", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#38bdf8", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#38bdf8", "icon": "", "textEffect": "none", "body": [], "buttons": [] } }
+  }
+}

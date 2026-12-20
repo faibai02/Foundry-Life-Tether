@@ -1,0 +1,182 @@
+{
+  "id": "lightning-bolt",
+  "name": "Lightning Bolt",
+  "aliases": ["stroke of lightning", "thunder line"],
+  "school": "evocation",
+  "level": 3,
+  "description": "A stroke of lightning forming a line 100 feet long and 5 feet wide blasts out from you. Each creature in the line must make a Dexterity saving throw, taking 8d6 lightning damage on a failed save, or half as much on a success.",
+  "mechanics": {
+    "preset": "burst",
+    "baseLevel": 3,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 0,
+    "durationSeconds": 0,
+    "durationRounds": 0,
+    "concentration": false,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "materialText": "a bit of fur and a rod of amber, crystal, or glass"
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "any",
+    "rangeFt": 0,
+    "aoe": {
+      "enabled": true,
+      "shape": "line",
+      "sizeFt": 100,
+      "widthFt": 5,
+      "color": "#60a5fa"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "8d6",
+      "upcastDice": "1d6",
+      "upcastStepLevels": 1,
+      "damageType": "lightning",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": true,
+      "ability": "dex",
+      "halfOnSave": true,
+      "defaultDc": 15
+    },
+    "friendlyFire": {
+      "allowSculptSpells": true,
+      "allowCarefulSpell": true
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "lightning",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 28,
+    "damageType": "lightning",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "lb-beam",
+          "name": "Piercing Lightning Line",
+          "type": "beam",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 720,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 280,
+          "opacity": 1,
+          "blendMode": "lighter",
+          "color": "#93c5fd",
+          "secondaryColor": "#2563eb",
+          "scale": 1.25,
+          "speed": 2.0,
+          "seed": 1901,
+          "zIndex": 28,
+          "width": 12,
+          "strands": 5,
+          "turbulence": 1.65,
+          "particles": 30,
+          "pulseSpeed": 9.5,
+          "pulseAmount": 0.45,
+          "glow": 28
+        },
+        {
+          "id": "lb-burst",
+          "name": "Line Termination Burst",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 40,
+          "duration": 580,
+          "persist": false,
+          "fadeIn": 15,
+          "fadeOut": 260,
+          "opacity": 0.9,
+          "blendMode": "lighter",
+          "color": "#dbeafe",
+          "secondaryColor": "#3b82f6",
+          "scale": 0.85,
+          "speed": 1.5,
+          "seed": 1913,
+          "zIndex": 30,
+          "radius": 66,
+          "rings": 3,
+          "particles": 22,
+          "sparks": 28,
+          "glow": 22
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Lightning Bolt",
+        "accentColor": "#60a5fa",
+        "icon": "spark-orb.svg",
+        "textEffect": "typewriter",
+        "body": [
+          "**{{caster}}** fires a roaring **Lightning Bolt** (100 ft line, Level {{level}}).",
+          "Base impact: **{{damage}} {{damageType}}** damage (Dexterity save for half)."
+        ],
+        "buttons": []
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#60a5fa", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#60a5fa", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "lb-dmg",
+          "name": "Electric Shock",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 480,
+          "persist": false,
+          "fadeIn": 15,
+          "fadeOut": 220,
+          "opacity": 0.9,
+          "blendMode": "lighter",
+          "color": "#bfdbfe",
+          "secondaryColor": "#2563eb",
+          "scale": 0.72,
+          "speed": 1.6,
+          "seed": 1927,
+          "zIndex": 32,
+          "radius": 52,
+          "rings": 2,
+          "particles": 14,
+          "sparks": 22,
+          "glow": 16
+        }
+      ],
+      "texts": [],
+      "chat": { "enabled": false, "title": "", "accentColor": "#60a5fa", "icon": "", "textEffect": "none", "body": [], "buttons": [] }
+    },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#60a5fa", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#60a5fa", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#60a5fa", "icon": "", "textEffect": "none", "body": [], "buttons": [] } }
+  }
+}

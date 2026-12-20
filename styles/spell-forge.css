@@ -1,0 +1,841 @@
+/* Spell Forge shared chat card and UI styles (warm ivory editorial system) */
+
+:root {
+  --sf-primary: #141413;
+  --sf-on-primary: #faf9f5;
+  --sf-charcoal: #30302e;
+  --sf-control-dark: #262624;
+  --sf-canvas: #faf9f5;
+  --sf-surface-card: #f5f4ed;
+  --sf-surface-strong: #e8e6dc;
+  --sf-surface-dark: #141413;
+  --sf-hairline: #dedcd1;
+  --sf-hairline-strong: #c2c0b6;
+  --sf-hairline-dark: #3d3d3a;
+  --sf-ink: #141413;
+  --sf-ink-muted: #5e5d59;
+  --sf-ink-subtle: #87867f;
+  --sf-ink-faint: #b0aea5;
+  --sf-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sf-font-serif: "Source Serif 4", Georgia, Cambria, "Times New Roman", serif;
+  --sf-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+
+.spell-forge-card {
+  --sf-accent: #141413;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--sf-hairline);
+  border-left: 3px solid var(--sf-accent);
+  background: var(--sf-surface-card);
+  color: var(--sf-ink);
+  box-shadow: none;
+  font-family: var(--sf-font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+.spell-forge-card .sf-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--sf-hairline);
+}
+
+.spell-forge-card .sf-card-icon {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--sf-hairline-strong);
+  background: var(--sf-surface-dark);
+}
+
+.spell-forge-card .sf-card-title {
+  margin: 0;
+  font-family: var(--sf-font-serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--sf-ink);
+  border: none;
+  line-height: 1.25;
+}
+
+.spell-forge-card .sf-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--sf-font-serif);
+  font-size: 13px;
+  color: var(--sf-ink);
+}
+
+.spell-forge-card .sf-card-line {
+  margin: 0;
+  color: var(--sf-ink);
+}
+
+.spell-forge-card .sf-card-line strong {
+  color: var(--sf-ink);
+  font-weight: 700;
+}
+
+.spell-forge-card .sf-card-line em {
+  color: var(--sf-ink-muted);
+  font-style: italic;
+}
+
+.spell-forge-card .sf-card-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px solid var(--sf-hairline);
+}
+
+.spell-forge-card .sf-chat-btn {
+  flex: 1 1 auto;
+  min-width: 78px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--sf-hairline-strong);
+  font-family: var(--sf-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  color: var(--sf-ink);
+  background: var(--sf-surface-strong);
+}
+
+.spell-forge-card .sf-chat-btn:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.spell-forge-card .sf-chat-btn:active:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.spell-forge-card .sf-btn-primary {
+  background: var(--sf-primary);
+  border-color: var(--sf-primary);
+  color: var(--sf-on-primary);
+}
+
+.spell-forge-card .sf-btn-danger {
+  background: #8f2230;
+  border-color: #771b27;
+  color: #faf9f5;
+}
+
+.spell-forge-card .sf-btn-success {
+  background: #1f5c3e;
+  border-color: #184931;
+  color: #faf9f5;
+}
+
+.spell-forge-card .sf-btn-neutral {
+  background: var(--sf-surface-strong);
+  border-color: var(--sf-hairline-strong);
+  color: var(--sf-ink);
+}
+
+.spell-forge-card .sf-chat-btn:disabled,
+.spell-forge-card .sf-chat-btn.sf-btn-disabled {
+  background: var(--sf-canvas);
+  border-color: var(--sf-hairline);
+  color: var(--sf-ink-faint);
+  opacity: 0.72;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Subtle editorial chat animations */
+
+@keyframes sfGlowPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.82;
+  }
+}
+
+.sf-anim-glow-pulse {
+  animation: sfGlowPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes sfTypewriter {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.7;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+
+.sf-anim-typewriter {
+  animation: sfTypewriter 0.75s steps(28, end) 1 both;
+}
+
+@keyframes sfShimmer {
+  0% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.88;
+  }
+}
+
+.sf-anim-shimmer {
+  animation: sfShimmer 2.6s ease-in-out infinite;
+}
+
+@keyframes sfShake {
+  0%, 100% { transform: translateX(0); }
+  16% { transform: translateX(-2px); }
+  32% { transform: translateX(2px); }
+  48% { transform: translateX(-1.5px); }
+  64% { transform: translateX(1.5px); }
+  80% { transform: translateX(-0.75px); }
+}
+
+.sf-anim-shake {
+  animation: sfShake 0.55s ease-in-out 1 both;
+}
+
+@keyframes sfFadeSlide {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sf-anim-fade-slide {
+  animation: sfFadeSlide 0.35s ease-out 1 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-anim-glow-pulse,
+  .sf-anim-typewriter,
+  .sf-anim-shimmer,
+  .sf-anim-shake,
+  .sf-anim-fade-slide {
+    animation: none;
+  }
+}
+
+/* Transparent overlay canvas inside Foundry VTT */
+#spell-forge-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 25;
+}
+
+/* Resolution Chat Card (Dice Roll + Saves + Friendly-Fire + Healing) */
+
+.sf-resolution-card .sf-res-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sf-resolution-card .sf-res-meta {
+  font-family: var(--sf-font-mono);
+  font-size: 10.5px;
+  color: var(--sf-ink-muted);
+  line-height: 1.3;
+}
+
+.sf-resolution-card .sf-roll-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sf-canvas);
+  border: 1px solid var(--sf-hairline);
+}
+
+.sf-resolution-card .sf-roll-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  padding-right: 10px;
+  border-right: 1px solid var(--sf-hairline);
+}
+
+.sf-resolution-card .sf-roll-total {
+  font-family: var(--sf-font-mono);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--sf-ink);
+}
+
+.sf-resolution-card .sf-roll-type {
+  font-family: var(--sf-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sf-ink-muted);
+}
+
+.sf-resolution-card .sf-roll-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-family: var(--sf-font-mono);
+}
+
+.sf-resolution-card .sf-roll-formula {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sf-ink);
+}
+
+.sf-resolution-card .sf-roll-breakdown {
+  font-size: 10.5px;
+  color: var(--sf-ink-muted);
+  word-break: break-word;
+}
+
+.sf-resolution-card .sf-res-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sf-resolution-card .sf-res-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--sf-canvas);
+  border: 1px solid var(--sf-hairline);
+}
+
+.sf-resolution-card .sf-res-row.is-applied {
+  background: var(--sf-surface-strong);
+  opacity: 0.78;
+}
+
+.sf-resolution-card .sf-res-row-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sf-resolution-card .sf-res-name {
+  font-family: var(--sf-font-sans);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--sf-ink);
+  margin-right: auto;
+}
+
+.sf-resolution-card .sf-res-dmg {
+  font-family: var(--sf-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sf-ink);
+}
+
+.sf-resolution-card .sf-res-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sf-resolution-card .sf-res-btn {
+  flex: 1 1 0;
+  min-width: 44px;
+  padding: 3px 6px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+
+.sf-resolution-card .sf-res-empty {
+  color: var(--sf-ink-muted);
+  font-style: italic;
+  text-align: center;
+  padding: 4px 0;
+}
+
+.sf-res-actions .sf-chat-btn {
+  white-space: nowrap;
+}
+
+/* Status & Role Pills (mono uppercase badges) */
+
+.sf-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: var(--sf-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.45;
+  border: 1px solid var(--sf-hairline-strong);
+  background: var(--sf-surface-strong);
+  color: var(--sf-ink);
+  white-space: nowrap;
+}
+
+.sf-pill-enemy {
+  background: #f6e7e9;
+  color: #8f2230;
+  border-color: #dec0c4;
+}
+
+.sf-pill-ally {
+  background: #e6eff5;
+  color: #1f4f6e;
+  border-color: #c2d6e3;
+}
+
+.sf-pill-pending {
+  background: var(--sf-surface-strong);
+  color: var(--sf-ink-muted);
+  border-color: var(--sf-hairline-strong);
+}
+
+.sf-pill-failed {
+  background: #f8e3e5;
+  color: #8f2230;
+  border-color: #dfb7bc;
+}
+
+.sf-pill-saved {
+  background: #e2f1e8;
+  color: #1f5c3e;
+  border-color: #b7d6c3;
+}
+
+.sf-pill-sculpt {
+  background: #e3f0f4;
+  color: #185166;
+  border-color: #b5d3dd;
+}
+
+.sf-pill-careful {
+  background: #ebeaf5;
+  color: #3c3a73;
+  border-color: #cbc8e4;
+}
+
+.sf-pill-applied {
+  background: var(--sf-surface-strong);
+  color: var(--sf-ink-muted);
+  border-color: var(--sf-hairline-strong);
+}
+
+.sf-dm-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--sf-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: #7c4d0e;
+  background: #f4ebd8;
+  border: 1px solid #d9c396;
+  white-space: nowrap;
+}
+
+.sf-resolution-card .sf-res-row-top .sf-dm-badge {
+  margin-left: 0;
+}
+
+.sf-whisper-card {
+  --sf-accent: #8f5c14;
+  background: #f3eee1;
+  border: 1px dashed #cfc09f;
+  border-left: 3px solid var(--sf-accent);
+}
+
+.sf-whisper-card .sf-card-header {
+  border-bottom-color: #dfd4ba;
+}
+
+.sf-whisper-card .sf-card-title {
+  color: #5c3a0a;
+}
+
+/* Concentration Check, Attack Roll, and Healing Cards */
+
+.sf-conc-card {
+  border-left-color: var(--sf-accent, #8f5c14);
+}
+
+.sf-conc-badge {
+  margin-left: auto;
+  background: #f4ebd8;
+  color: #7c4d0e;
+  border-color: #d9c396;
+}
+
+.sf-attack-card .sf-card-header,
+.sf-conc-card .sf-card-header,
+.sf-healing-card .sf-card-header {
+  justify-content: space-between;
+}
+
+.sf-healing-card .sf-res-header-text {
+  margin-right: auto;
+}
+
+.sf-hit-pill {
+  margin-left: auto;
+  background: #f8e3e5;
+  color: #8f2230;
+  border-color: #dfb7bc;
+}
+
+.sf-crit-pill {
+  margin-left: auto;
+  background: #f4ebd8;
+  color: #7c4d0e;
+  border-color: #c99e49;
+}
+
+.sf-miss-pill {
+  margin-left: auto;
+  background: var(--sf-surface-strong);
+  color: var(--sf-ink-muted);
+  border-color: var(--sf-hairline-strong);
+}
+
+.sf-heal-pill {
+  background: #e2f1e8;
+  color: #1f5c3e;
+  border-color: #b7d6c3;
+}
+
+.sf-pill-disadv {
+  background: #f5e6f2;
+  color: #7e2262;
+  border-color: #d9b6d1;
+}
+
+.sf-attack-card .sf-card-header .sf-pill-disadv {
+  margin-left: auto;
+}
+
+.sf-attack-card .sf-card-header .sf-pill-disadv + .sf-hit-pill,
+.sf-attack-card .sf-card-header .sf-pill-disadv + .sf-crit-pill,
+.sf-attack-card .sf-card-header .sf-pill-disadv + .sf-miss-pill {
+  margin-left: 4px;
+}
+
+.sf-phrase-quote {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 2px solid #9333ea;
+  border-radius: 6px;
+  background: var(--sf-canvas);
+  font-family: var(--sf-font-serif);
+  font-style: italic;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #3b1d5e;
+  box-shadow: none;
+}
+
+/* Floating dark-band HUD bar for on-canvas multi-target picking */
+
+.sf-target-picker-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--sf-hairline-dark);
+  background: var(--sf-surface-dark);
+  box-shadow: none;
+  color: var(--sf-on-primary);
+  font-family: var(--sf-font-sans);
+  font-size: 12px;
+  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  pointer-events: auto;
+}
+
+.sf-target-picker-hud .sf-picker-label {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--sf-on-primary);
+  margin-right: 4px;
+}
+
+.sf-target-picker-hud .sf-picker-count {
+  font-family: var(--sf-font-mono);
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sf-control-dark);
+  border: 1px solid var(--sf-hairline-dark);
+  color: #faf9f5;
+}
+
+.sf-target-picker-hud .sf-picker-btn {
+  padding: 4px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--sf-hairline-dark);
+  background: var(--sf-control-dark);
+  color: var(--sf-on-primary);
+  font-family: var(--sf-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sf-target-picker-hud .sf-picker-btn:hover:not(:disabled) {
+  background: var(--sf-charcoal);
+}
+
+.sf-target-picker-hud .sf-picker-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sf-target-picker-hud .sf-picker-confirm {
+  background: #faf9f5;
+  border-color: #faf9f5;
+  color: #141413;
+}
+
+.sf-target-picker-hud .sf-picker-confirm:hover:not(:disabled) {
+  background: #e8e6dc;
+}
+
+.sf-target-picker-hud .sf-picker-cancel {
+  background: var(--sf-control-dark);
+  border-color: var(--sf-hairline-dark);
+  color: #b0aea5;
+}
+
+/* In-Foundry Spell Forge Manager Window & Cast Dialog (warm ivory editorial) */
+
+.sf-foundry-ui,
+.sf-dialog-body {
+  background: var(--sf-canvas);
+  color: var(--sf-ink);
+  font-family: var(--sf-font-sans);
+}
+
+.sf-foundry-ui .window-content {
+  background: var(--sf-canvas);
+  color: var(--sf-ink);
+  padding: 14px;
+  box-shadow: none;
+}
+
+.sf-foundry-ui .sf-ui-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--sf-hairline);
+}
+
+.sf-foundry-ui .sf-ui-header h2,
+.sf-foundry-ui .sf-ui-header h3 {
+  font-family: var(--sf-font-serif);
+  font-weight: 600;
+  color: var(--sf-ink);
+  margin: 0;
+  border: none;
+}
+
+.sf-foundry-ui .sf-ui-grid {
+  display: grid;
+  grid-template-columns: 248px 1fr;
+  gap: 12px;
+  min-height: 360px;
+}
+
+.sf-foundry-ui .sf-ui-sidebar,
+.sf-foundry-ui .sf-ui-panel,
+.sf-dialog-body .sf-dialog-section {
+  background: var(--sf-surface-card);
+  border: 1px solid var(--sf-hairline);
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: none;
+}
+
+.sf-foundry-ui .sf-ui-spell-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sf-ink);
+  cursor: pointer;
+}
+
+.sf-foundry-ui .sf-ui-spell-item:hover {
+  background: var(--sf-surface-strong);
+}
+
+.sf-foundry-ui .sf-ui-spell-item.is-selected {
+  background: var(--sf-surface-strong);
+  border-color: var(--sf-hairline-strong);
+  font-weight: 600;
+}
+
+.sf-foundry-ui .sf-ui-pill,
+.sf-foundry-ui .sf-ui-tab {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--sf-hairline);
+  background: var(--sf-surface-card);
+  color: var(--sf-ink-muted);
+  font-family: var(--sf-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sf-foundry-ui .sf-ui-pill.is-active,
+.sf-foundry-ui .sf-ui-tab.is-active {
+  background: var(--sf-primary);
+  border-color: var(--sf-primary);
+  color: var(--sf-on-primary);
+}
+
+.sf-foundry-ui input[type="text"],
+.sf-foundry-ui input[type="number"],
+.sf-foundry-ui select,
+.sf-dialog-body input[type="text"],
+.sf-dialog-body input[type="number"],
+.sf-dialog-body select {
+  background: var(--sf-canvas);
+  color: var(--sf-ink);
+  border: 1px solid var(--sf-hairline-strong);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-family: var(--sf-font-sans);
+  box-shadow: none;
+}
+
+.sf-foundry-ui button,
+.sf-dialog-body button {
+  min-height: 32px;
+  background: var(--sf-surface-strong);
+  color: var(--sf-ink);
+  border: 1px solid var(--sf-hairline-strong);
+  border-radius: 10px;
+  padding: 5px 12px;
+  font-family: var(--sf-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.sf-foundry-ui button.sf-btn-primary,
+.sf-dialog-body button.sf-btn-primary {
+  min-height: 36px;
+  background: var(--sf-primary);
+  border-color: var(--sf-primary);
+  color: var(--sf-on-primary);
+}
+
+.sf-foundry-ui button:hover:not(:disabled),
+.sf-dialog-body button:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.sf-foundry-ui .sf-ui-field-row,
+.sf-dialog-body .sf-dialog-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sf-foundry-ui label,
+.sf-dialog-body label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--sf-font-mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sf-ink-muted);
+}
+
+.sf-foundry-ui label.sf-ui-check,
+.sf-dialog-body label.sf-dialog-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--sf-font-sans);
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--sf-ink);
+}

@@ -1,0 +1,362 @@
+{
+  "id": "fireball",
+  "name": "Fireball",
+  "aliases": ["flame orb", "pyro blast"],
+  "school": "evocation",
+  "level": 3,
+  "description": "A blazing streak of molten flame erupts from your fingertip to the target point and blossoms into a searing explosion.",
+  "mechanics": {
+    "preset": "projectile",
+    "baseLevel": 3,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 0,
+    "durationSeconds": 0,
+    "durationRounds": 0,
+    "concentration": false,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "materialText": "a tiny ball of bat guano and sulfur"
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "any",
+    "rangeFt": 150,
+    "aoe": {
+      "enabled": true,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#ff6a1a"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "8d6",
+      "upcastDice": "1d6",
+      "upcastStepLevels": 1,
+      "damageType": "fire",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": true,
+      "ability": "dex",
+      "halfOnSave": true,
+      "defaultDc": 15
+    },
+    "friendlyFire": {
+      "allowSculptSpells": true,
+      "allowCarefulSpell": true
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "fire",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 28,
+    "damageType": "fire",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "fb-proj",
+          "name": "Molten Bolt",
+          "type": "projectile",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 560,
+          "persist": false,
+          "fadeIn": 40,
+          "fadeOut": 90,
+          "opacity": 1,
+          "blendMode": "lighter",
+          "color": "#ff6a1a",
+          "secondaryColor": "#ffe066",
+          "scale": 1.1,
+          "speed": 1.2,
+          "seed": 601,
+          "zIndex": 25,
+          "radius": 15,
+          "trailLength": 0.42,
+          "arcHeight": 46,
+          "particles": 30,
+          "glow": 24
+        },
+        {
+          "id": "fb-burst",
+          "name": "Detonation Shockwave",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 490,
+          "duration": 960,
+          "persist": false,
+          "fadeIn": 30,
+          "fadeOut": 420,
+          "opacity": 1,
+          "blendMode": "lighter",
+          "color": "#ff4814",
+          "secondaryColor": "#ffdf6b",
+          "scale": 1.15,
+          "speed": 1.1,
+          "seed": 617,
+          "zIndex": 30,
+          "radius": 112,
+          "rings": 4,
+          "particles": 48,
+          "sparks": 28,
+          "glow": 28
+        },
+        {
+          "id": "fb-cone-embers",
+          "name": "Ignition Flare",
+          "type": "cone",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 360,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 200,
+          "opacity": 0.65,
+          "blendMode": "lighter",
+          "color": "#ff5a1a",
+          "secondaryColor": "#ffde73",
+          "scale": 0.65,
+          "speed": 1.5,
+          "seed": 631,
+          "zIndex": 18,
+          "length": 115,
+          "angleDeg": 44,
+          "waves": 2,
+          "particles": 18,
+          "glow": 16
+        }
+      ],
+      "texts": [
+        {
+          "id": "fb-cast-txt",
+          "name": "Fireball Impact Callout",
+          "enabled": false,
+          "text": "FIREBALL!",
+          "preset": "popScale",
+          "anchor": "target",
+          "offsetX": 0,
+          "offsetY": -62,
+          "delay": 480,
+          "duration": 1350,
+          "fadeIn": 60,
+          "fadeOut": 380,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 28,
+          "fontWeight": "800",
+          "color": "#fff1c2",
+          "strokeColor": "#3b0a02",
+          "strokeWidth": 4,
+          "glowColor": "#ff5e14",
+          "glowBlur": 20,
+          "letterSpacing": 2.5,
+          "floatDistance": 28,
+          "intensity": 1.35
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Fireball Detonation",
+        "accentColor": "#ff6a1a",
+        "icon": "spark-orb.svg",
+        "textEffect": "shimmer",
+        "body": [
+          "**{{caster}}** hurls a roaring **Fireball** (Level {{level}}) at **{{targets}}**.",
+          "Base impact: **{{damage}} {{damageType}}** damage (Dexterity saving throw for half)."
+        ],
+        "buttons": [
+          {
+            "id": "fb-btn-apply",
+            "label": "Apply {{damage}} Fire",
+            "action": "applyDamage",
+            "style": "danger",
+            "gmOnly": true
+          }
+        ]
+      }
+    },
+    "onNoTargets": {
+      "visuals": [],
+      "texts": [
+        {
+          "id": "fb-notgt-txt",
+          "name": "No Target",
+          "enabled": false,
+          "text": "SELECT TARGET",
+          "preset": "fadeGlow",
+          "anchor": "caster",
+          "offsetX": 0,
+          "offsetY": -52,
+          "delay": 0,
+          "duration": 1100,
+          "fadeIn": 100,
+          "fadeOut": 300,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 18,
+          "fontWeight": "700",
+          "color": "#ffd8a8",
+          "strokeColor": "#241002",
+          "strokeWidth": 3,
+          "glowColor": "#ff7b29",
+          "glowBlur": 10,
+          "letterSpacing": 2,
+          "floatDistance": 14,
+          "intensity": 1
+        }
+      ],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#ff6a1a",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onTargetLimit": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#ff6a1a",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "fb-dmg-burst",
+          "name": "Scorch Burst",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 720,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 320,
+          "opacity": 0.95,
+          "blendMode": "lighter",
+          "color": "#ff4f14",
+          "secondaryColor": "#ffd966",
+          "scale": 0.95,
+          "speed": 1.2,
+          "seed": 655,
+          "zIndex": 32,
+          "radius": 82,
+          "rings": 3,
+          "particles": 28,
+          "sparks": 20,
+          "glow": 22
+        }
+      ],
+      "texts": [
+        {
+          "id": "fb-dmg-txt",
+          "name": "Fire Damage Callout",
+          "enabled": false,
+          "text": "-{{damage}} FIRE",
+          "preset": "floatUp",
+          "anchor": "target",
+          "offsetX": 0,
+          "offsetY": -44,
+          "delay": 0,
+          "duration": 1300,
+          "fadeIn": 60,
+          "fadeOut": 360,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 24,
+          "fontWeight": "700",
+          "color": "#ffd27a",
+          "strokeColor": "#330a00",
+          "strokeWidth": 3,
+          "glowColor": "#ff5100",
+          "glowBlur": 16,
+          "letterSpacing": 1.5,
+          "floatDistance": 44,
+          "intensity": 1.2
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Scorching Impact",
+        "accentColor": "#ff4f14",
+        "icon": "",
+        "textEffect": "glow-pulse",
+        "body": [
+          "**{{target}}** takes **{{damage}} {{damageType}}** damage from **{{spell}}**."
+        ],
+        "buttons": []
+      }
+    },
+    "onLosBreak": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#ff6a1a",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onLosRestore": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#ff6a1a",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onEnd": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#ff6a1a",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    }
+  }
+}

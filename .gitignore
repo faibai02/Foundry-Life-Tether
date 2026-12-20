@@ -1,0 +1,4 @@
+studio/.studio-config.json
+dist/
+*.log
+node_modules/

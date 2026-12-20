@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Spell Forge Playtest Table - Dual-Chat 5e Sandbox</title>
+  <link rel="stylesheet" href="/styles/spell-forge.css" />
+  <link rel="stylesheet" href="/studio.css" />
+  <link rel="stylesheet" href="/playtest.css" />
+</head>
+<body class="sf-studio sf-playtest-body">
+  <div class="pt-shell">
+    <!-- Top Bar -->
+    <header class="topbar pt-topbar">
+      <div class="topbar-left">
+        <div class="brand" title="Spell Forge Playtest Table">
+          <span class="brand-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 19 6.5 19 17.5 12 22 5 17.5 5 6.5 12 2" />
+              <circle cx="12" cy="12" r="3.2" />
+              <line x1="12" y1="2" x2="12" y2="8.8" />
+              <line x1="12" y1="15.2" x2="12" y2="22" />
+              <line x1="5" y1="6.5" x2="9.2" y2="10.4" />
+              <line x1="19" y1="6.5" x2="14.8" y2="10.4" />
+            </svg>
+          </span>
+          <span class="brand-name">Spell Forge</span>
+        </div>
+
+        <nav class="mode-switcher" aria-label="Workspace Mode">
+          <a class="mode-link" href="/">Studio Editor</a>
+          <a class="mode-link active" href="/playtest.html" aria-current="page">Playtest Table</a>
+        </nav>
+      </div>
+
+      <div class="topbar-right pt-controls">
+        <button id="pt-text-fx" class="btn btn-secondary btn-xs btn-text-fx" type="button" title="Toggle battlemap floating text animations">
+          <span>Text FX: OFF</span>
+        </button>
+
+        <button id="pt-wall" class="btn btn-secondary btn-xs" type="button" title="Toggle line-of-sight wall">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+          <span>LoS Wall</span>
+        </button>
+
+        <div class="toolbar-sep"></div>
+
+        <label class="toolbar-field" title="Incoming damage dealt to Wizard">
+          <span>Dmg</span>
+          <input id="pt-dmg-input" type="number" min="1" max="999" value="16" />
+        </label>
+        <button id="pt-dmg-wizard" class="btn btn-danger btn-xs" type="button" title="Deal damage to Wizard (triggers Life Tether transfer and Concentration check)">
+          Dmg Wizard
+        </button>
+
+        <div class="toolbar-sep"></div>
+
+        <button id="pt-add-ally" class="btn btn-cyan btn-xs" type="button" title="Add an extra ally token">+ Ally</button>
+        <button id="pt-add-enemy" class="btn btn-amber btn-xs" type="button" title="Add an extra enemy token">+ Enemy</button>
+
+        <div class="toolbar-sep"></div>
+
+        <button id="pt-stop-fx" class="btn btn-ghost btn-xs" type="button" title="Stop all active animations">Stop FX</button>
+        <button id="pt-reset" class="btn btn-secondary btn-xs" type="button" title="Reset encounter HP, tokens, effects, initiative, and logs">Reset Encounter</button>
+      </div>
+    </header>
+
+    <!-- Main Playtest Layout: Initiative + Battlemap + Actor Strip + Dynamic Bar | Dual Chats -->
+    <main class="pt-main">
+      <!-- Left: Battlemap Stage -->
+      <section class="pt-stage-col">
+        <!-- Lightweight Initiative Tracker -->
+        <div id="pt-init-bar" class="pt-init-bar">
+          <button id="pt-roll-init" class="btn btn-cyan btn-xs" type="button">Roll Initiative</button>
+          <button id="pt-next-turn" class="btn btn-secondary btn-xs" type="button" disabled>Next Turn</button>
+          <span id="pt-round-badge" class="pill mono">R-</span>
+          <div id="pt-init-chips" class="pt-init-chips">
+            <span class="dim" style="font-size:11px;">Roll initiative to track turn order, or click any token freely.</span>
+          </div>
+        </div>
+
+        <div id="pt-battlemap" class="pt-battlemap"></div>
+
+        <!-- Active Actor Strip -->
+        <div id="pt-actor-strip" class="pt-actor-strip"></div>
+
+        <!-- Dynamic Bottom Action Bar (16-Spell 5e Hotbar OR DM Monster Mode) -->
+        <div id="pt-action-dock" class="pt-action-dock"></div>
+      </section>
+
+      <!-- Right: Synchronized DM Chat + Player Chat -->
+      <aside class="pt-chats-col">
+        <div class="pt-chat-pane pt-chat-dm">
+          <div class="pt-chat-header">
+            <div class="pt-chat-title">
+              <span class="sf-dm-badge">DM</span>
+              <span>DM Chat</span>
+              <span id="pt-dm-count" class="pill mono">0</span>
+            </div>
+            <button id="pt-clear-chats" class="btn btn-ghost btn-xs" type="button">Clear</button>
+          </div>
+          <div id="pt-dm-scroll" class="pt-chat-scroll"></div>
+        </div>
+
+        <div class="pt-chat-pane pt-chat-player">
+          <div class="pt-chat-header">
+            <div class="pt-chat-title">
+              <span class="pill pill-cyan">PLAYER</span>
+              <span>Player Chat</span>
+              <span id="pt-player-count" class="pill mono">0</span>
+            </div>
+            <span class="dim" style="font-size:10px;">Read-only GM controls</span>
+          </div>
+          <div id="pt-player-scroll" class="pt-chat-scroll"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Modal & Toast Roots -->
+  <div id="pt-dialog-root"></div>
+  <div id="pt-toast-root" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="/playtest.js"></script>
+</body>
+</html>

@@ -15,12 +15,16 @@ jobs:
 
       - name: Substitute Version in module.json
         run: |
-          sed -i "s/{{version}}/${{ github.ref_name }}/g" module.json
+          if grep -q "{{version}}" module.json; then
+            sed -i "s/{{version}}/${{ github.ref_name }}/g" module.json
+          fi
 
       - name: Create Module Zip
         run: |
+          rm -rf package life-tether-spell.zip
           mkdir -p package/life-tether-spell
-          cp -r scripts module.json README.md package/life-tether-spell/
+          cp -r scripts styles spells assets module.json README.md package/life-tether-spell/
+          rm -rf package/life-tether-spell/studio package/life-tether-spell/tests
           cd package
           zip -r ../life-tether-spell.zip life-tether-spell
 

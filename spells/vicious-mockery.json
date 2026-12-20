@@ -1,0 +1,263 @@
+{
+  "id": "vicious-mockery",
+  "name": "Vicious Mockery",
+  "aliases": ["mockery", "insult", "bard insult"],
+  "school": "enchantment",
+  "level": 0,
+  "description": "You unleash a string of insults laced with subtle enchantments at a creature you can see within range. If it fails a Wisdom saving throw, it takes 1d4 psychic damage and has disadvantage on the next attack roll it makes before the end of its next turn.",
+  "mechanics": {
+    "preset": "custom",
+    "baseLevel": 0,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 0,
+    "durationSeconds": 6,
+    "durationRounds": 1,
+    "concentration": false,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "materialText": ""
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "applyDisadvantageOnFail": true,
+    "phrasePool": {
+      "enabled": true,
+      "avoidRepeat": true,
+      "phrases": [
+        "I have seen sharper edges on a butter spoon.",
+        "Even a gelatinous cube has better posture than you.",
+        "Did your sword come free with a loaf of bread?",
+        "You fight like a goblin trying to read a map.",
+        "Your battle cry sounds like a wet boot.",
+        "A mimic would spit you right back out.",
+        "I have met zombies with brighter ideas than yours.",
+        "That stance is a threat only to your own ankles.",
+        "Somewhere, a village is missing its loudest scarecrow.",
+        "Your armor sparkles less than a dungeon puddle.",
+        "You swing with the grace of a falling wardrobe.",
+        "Even the kobolds are laughing behind your back.",
+        "Is that a war face, or did you sneeze mid-charge?",
+        "History will forget you before this turn ends."
+      ]
+    },
+    "targetFilter": "enemy",
+    "overlayColors": {
+      "losBlockedColor": "#f43f5e",
+      "rangeRingColor": "#c084fc",
+      "targetPickColor": "#e879f9"
+    },
+    "rangeFt": 60,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#c084fc"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "1d4",
+      "upcastDice": "1d4",
+      "upcastStepLevels": 1,
+      "damageType": "psychic",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": true,
+      "ability": "wis",
+      "halfOnSave": false,
+      "defaultDc": 15
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "psychic",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 3,
+    "damageType": "psychic",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "vm-caster-aura",
+          "name": "Psychic Flourish Aura",
+          "type": "aura",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 780,
+          "persist": false,
+          "fadeIn": 80,
+          "fadeOut": 320,
+          "opacity": 0.72,
+          "blendMode": "lighter",
+          "color": "#c084fc",
+          "secondaryColor": "#7e22ce",
+          "scale": 0.85,
+          "speed": 1.35,
+          "seed": 2301,
+          "zIndex": 18,
+          "radius": 42,
+          "rings": 2,
+          "runes": 8,
+          "rotationSpeed": 1.4,
+          "particles": 14,
+          "pulseAmount": 0.16,
+          "glow": 16
+        },
+        {
+          "id": "vm-target-burst",
+          "name": "Psychic Insult Impact",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 480,
+          "duration": 740,
+          "persist": false,
+          "fadeIn": 25,
+          "fadeOut": 340,
+          "opacity": 0.92,
+          "blendMode": "lighter",
+          "color": "#d946ef",
+          "secondaryColor": "#f472b6",
+          "scale": 0.9,
+          "speed": 1.2,
+          "seed": 2311,
+          "zIndex": 26,
+          "radius": 62,
+          "rings": 3,
+          "particles": 24,
+          "sparks": 18,
+          "glow": 20
+        }
+      ],
+      "texts": [
+        {
+          "id": "vm-throw-txt",
+          "name": "Thrown Insult",
+          "enabled": true,
+          "alwaysShow": true,
+          "text": "{{phrase}}",
+          "preset": "throw",
+          "anchor": "target",
+          "offsetX": 0,
+          "offsetY": -34,
+          "delay": 0,
+          "duration": 2400,
+          "fadeIn": 80,
+          "fadeOut": 420,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 19,
+          "fontWeight": "700",
+          "color": "#faf5ff",
+          "strokeColor": "#2e1065",
+          "strokeWidth": 3.5,
+          "glowColor": "#c084fc",
+          "glowBlur": 16,
+          "letterSpacing": 0.5,
+          "floatDistance": 18,
+          "intensity": 1.15
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Vicious Mockery",
+        "accentColor": "#c084fc",
+        "icon": "spark-orb.svg",
+        "textEffect": "fade-slide",
+        "body": [
+          "**{{caster}}** hurls a barbed insult at **{{targets}}**:",
+          "*\"{{phrase}}\"*",
+          "Wisdom save or take **{{damage}} {{damageType}}** damage and suffer **disadvantage** on the next attack."
+        ],
+        "buttons": []
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#c084fc", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#c084fc", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "vm-dmg-burst",
+          "name": "Psychic Sting",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 560,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 260,
+          "opacity": 0.9,
+          "blendMode": "lighter",
+          "color": "#c084fc",
+          "secondaryColor": "#f472b6",
+          "scale": 0.8,
+          "speed": 1.3,
+          "seed": 2321,
+          "zIndex": 30,
+          "radius": 54,
+          "rings": 2,
+          "particles": 18,
+          "sparks": 14,
+          "glow": 18
+        }
+      ],
+      "texts": [
+        {
+          "id": "vm-dmg-txt",
+          "name": "Psychic Damage Text",
+          "enabled": false,
+          "alwaysShow": false,
+          "text": "-{{damage}} PSYCHIC",
+          "preset": "floatUp",
+          "anchor": "target",
+          "offsetX": 0,
+          "offsetY": -46,
+          "delay": 0,
+          "duration": 1200,
+          "fadeIn": 80,
+          "fadeOut": 360,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 20,
+          "fontWeight": "700",
+          "color": "#f5d0fe",
+          "strokeColor": "#2e1065",
+          "strokeWidth": 3,
+          "glowColor": "#c084fc",
+          "glowBlur": 14,
+          "letterSpacing": 1.5,
+          "floatDistance": 36,
+          "intensity": 1
+        }
+      ],
+      "chat": { "enabled": false, "title": "", "accentColor": "#c084fc", "icon": "", "textEffect": "none", "body": [], "buttons": [] }
+    },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#c084fc", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#c084fc", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#c084fc", "icon": "", "textEffect": "none", "body": [], "buttons": [] } }
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "id": "cure-wounds",
+  "name": "Cure Wounds",
+  "aliases": ["heal wounds", "touch of healing"],
+  "school": "evocation",
+  "level": 1,
+  "description": "A creature you touch regains a number of hit points equal to 1d8 plus your spellcasting ability modifier.",
+  "mechanics": {
+    "preset": "aura",
+    "baseLevel": 1,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 0,
+    "durationSeconds": 0,
+    "durationRounds": 0,
+    "concentration": false,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "materialText": ""
+    },
+    "attackRoll": {
+      "enabled": false,
+      "type": "melee",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": true
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "targetFilter": "ally",
+    "rangeFt": 5,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#10b981"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "1d8+4",
+      "upcastDice": "1d8",
+      "upcastStepLevels": 1,
+      "damageType": "healing",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": false,
+      "ability": "wis",
+      "halfOnSave": false,
+      "defaultDc": 14
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "healing",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 8,
+    "damageType": "healing",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "cw-tex",
+          "name": "Healing Rune Ring",
+          "type": "texture",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 1000,
+          "persist": false,
+          "fadeIn": 120,
+          "fadeOut": 420,
+          "opacity": 0.72,
+          "blendMode": "screen",
+          "color": "#34d399",
+          "secondaryColor": "#10b981",
+          "scale": 0.85,
+          "speed": 0.9,
+          "seed": 1701,
+          "zIndex": 18,
+          "textureFile": "rune-circle.svg",
+          "fitMode": "anchor",
+          "width": 104,
+          "height": 104,
+          "rotationSpeed": 0.8,
+          "scaleStart": 0.65,
+          "scaleEnd": 1.12,
+          "pulseAmount": 0.08,
+          "scrollX": 0,
+          "scrollY": 0,
+          "tint": "#6ee7b7",
+          "spriteCols": 1,
+          "spriteRows": 1,
+          "spriteFps": 8
+        },
+        {
+          "id": "cw-burst",
+          "name": "Emerald Mend Wave",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 40,
+          "duration": 780,
+          "persist": false,
+          "fadeIn": 30,
+          "fadeOut": 360,
+          "opacity": 0.85,
+          "blendMode": "lighter",
+          "color": "#34d399",
+          "secondaryColor": "#a7f3d0",
+          "scale": 0.85,
+          "speed": 1.0,
+          "seed": 1709,
+          "zIndex": 22,
+          "radius": 62,
+          "rings": 3,
+          "particles": 24,
+          "sparks": 12,
+          "glow": 20
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": true,
+        "title": "Cure Wounds",
+        "accentColor": "#10b981",
+        "icon": "rune-circle.svg",
+        "textEffect": "glow-pulse",
+        "body": [
+          "**{{caster}}** channels restorative energy into **{{targets}}**, healing **{{damage}} HP**."
+        ],
+        "buttons": []
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#10b981", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#10b981", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#10b981", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#10b981", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#10b981", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#10b981", "icon": "", "textEffect": "none", "body": [], "buttons": [] } }
+  }
+}
