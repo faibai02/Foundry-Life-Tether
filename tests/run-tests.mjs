@@ -2469,3 +2469,119 @@ describe("17. Milestone 8: Multi-Hit / Charge Allocation (Magic Missile, Scorchi
     assert.ok(srHtml.includes("x3 ray"));
   });
 });
+
+describe("18. Milestone 9: In-Foundry Spell Creator, customSpells & Foundry v13 compatibility", () => {
+  it("shares the 4 pure-DOM editors in scripts/shared/ui/ and bundles them in the Foundry ZIP", async () => {
+    const expected = [
+      "scripts/shared/ui/visuals-editor.js",
+      "scripts/shared/ui/text-editor.js",
+      "scripts/shared/ui/chat-editor.js",
+      "scripts/shared/ui/mechanics-editor.js"
+    ];
+    for (const rel of expected) {
+      assert.ok(fs.existsSync(path.join(ROOT_DIR, rel)), `Missing shared editor: ${rel}`);
+      const content = fs.readFileSync(path.join(ROOT_DIR, rel), "utf8");
+      assert.equal(content.includes("/scripts/shared/"), false, `${rel} must use relative imports for Foundry`);
+    }
+
+    const { collectFoundryFiles, buildZipBuffer } = await importProjectModule("studio/zip-builder.mjs");
+    const zipEntries = parseZipEntries(buildZipBuffer(collectFoundryFiles(ROOT_DIR)));
+    const names = new Set(zipEntries.map((e) => e.name));
+    for (const rel of expected) {
+      assert.ok(names.has(`life-tether-spell/${rel}`), `ZIP missing shared editor ${rel}`);
+    }
+  });
+
+  it("persists customSpells, overlays built-ins, and resets cleanly via SpellRegistry.syncCustomSpells", async () => {
+    const prevGame = globalThis.game;
+    const store = new Map();
+    globalThis.game = {
+      user: { isGM: true },
+      settings: {
+        get: (mod, key) => store.get(`${mod}.${key}`),
+        set: async (mod, key, val) => { store.set(`${mod}.${key}`, val); }
+      }
+    };
+    try {
+      const schema = await importProjectModule("scripts/shared/spell-schema.js");
+      const settings = await importProjectModule("scripts/foundry/settings.js");
+      const { SpellRegistry } = await importProjectModule("scripts/foundry/spell-registry.js");
+
+      const registry = new SpellRegistry();
+      const baseFireball = readJson(path.join(ROOT_DIR, "spells", "fireball.json"));
+      registry.baseSpells.set(baseFireball.id, schema.normalizeSpell(baseFireball));
+      registry.syncCustomSpells({});
+      assert.equal(registry.isBuiltIn("fireball"), true);
+      assert.equal(registry.hasCustomVersion("fireball"), false);
+
+      // Save a brand new custom spell
+      const custom = schema.createDefaultSpell("sunburst-mini", "Mini Sunburst");
+      await settings.saveCustomSpell(custom);
+      registry.syncCustomSpells(settings.getCustomSpells());
+      assert.equal(registry.isBuiltIn("sunburst-mini"), false);
+      assert.equal(registry.hasCustomVersion("sunburst-mini"), true);
+      assert.equal(registry.getSpell("sunburst-mini")?.name, "Mini Sunburst");
+
+      // Override a built-in spell and reset it
+      const editedFb = { ...baseFireball, name: "Blue Fireball" };
+      await settings.saveCustomSpell(editedFb);
+      registry.syncCustomSpells(settings.getCustomSpells());
+      assert.equal(registry.isBuiltIn("fireball"), true);
+      assert.equal(registry.hasCustomVersion("fireball"), true);
+      assert.equal(registry.getSpell("fireball")?.name, "Blue Fireball");
+
+      await settings.deleteCustomSpell("fireball");
+      registry.syncCustomSpells(settings.getCustomSpells());
+      assert.equal(registry.hasCustomVersion("fireball"), false);
+      assert.equal(registry.getSpell("fireball")?.name, "Fireball");
+
+      await settings.deleteCustomSpell("sunburst-mini");
+      registry.syncCustomSpells(settings.getCustomSpells());
+      assert.equal(registry.getSpell("sunburst-mini"), null);
+    } finally {
+      globalThis.game = prevGame;
+    }
+  });
+
+  it("registers Foundry v13 scene controls with onChange/onClick/visible/order and updates module.json", async () => {
+    const manifest = readJson(path.join(ROOT_DIR, "module.json"));
+    assert.equal(manifest.version, "1.2.0");
+    assert.equal(manifest.compatibility?.verified, "13");
+    assert.ok(manifest.download?.includes("/v1.2.0/"));
+
+    const css = fs.readFileSync(path.join(ROOT_DIR, "styles", "spell-forge.css"), "utf8");
+    assert.ok(css.includes(".sf-creator-shell"));
+    assert.ok(css.includes(".sf-foundry-ui code"));
+
+    // Verify getSceneControlButtons hook handles Foundry v13 object form
+    const prevHooks = globalThis.Hooks;
+    const prevGame = globalThis.game;
+    const captured = {};
+    globalThis.Hooks = {
+      once: () => {},
+      on: (name, fn) => { captured[name] = fn; }
+    };
+    globalThis.game = {
+      release: { generation: 13 },
+      modules: { get: () => null },
+      settings: { register: () => {}, registerMenu: () => {}, get: () => undefined }
+    };
+    try {
+      await import(`${pathToFileURL(path.join(ROOT_DIR, "scripts", "main.js")).href}?v13test=${Date.now()}`);
+      assert.equal(typeof captured.getSceneControlButtons, "function");
+
+      const v13Controls = { tokens: { tools: { select: { name: "select" } } } };
+      captured.getSceneControlButtons(v13Controls);
+      const tool = v13Controls.tokens.tools["spell-forge-manager"];
+      assert.ok(tool, "v13 controls.tokens.tools must contain spell-forge-manager");
+      assert.equal(tool.button, true);
+      assert.equal(tool.visible, true);
+      assert.equal(typeof tool.onChange, "function");
+      assert.equal(typeof tool.onClick, "function");
+      assert.equal(typeof tool.order, "number");
+    } finally {
+      globalThis.Hooks = prevHooks;
+      globalThis.game = prevGame;
+    }
+  });
+});

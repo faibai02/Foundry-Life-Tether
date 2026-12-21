@@ -6,10 +6,13 @@
  */
 
 import { MODULE_ID, normalizeSpell, validateSpell } from "../shared/spell-schema.js";
+import { getCustomSpells } from "./settings.js";
 
 export class SpellRegistry {
   constructor({ basePath = `modules/${MODULE_ID}` } = {}) {
     this.basePath = String(basePath).replace(/\/+$/, "");
+    this.baseSpells = new Map();
+    this.customSpellIds = new Set();
     this.spells = new Map();
     this.customHooks = new Map();
     this.loaded = false;
@@ -33,7 +36,8 @@ export class SpellRegistry {
       indexData = await res.json();
     } catch (err) {
       console.error(`[${MODULE_ID}] Failed to load spell index from ${indexUrl}:`, err);
-      this.spells = nextSpells;
+      this.baseSpells = nextSpells;
+      this.syncCustomSpells(getCustomSpells());
       this.customHooks = nextHooks;
       this.loaded = true;
       return this.listSpells();
@@ -74,11 +78,59 @@ export class SpellRegistry {
       }
     }
 
-    this.spells = nextSpells;
+    this.baseSpells = nextSpells;
+    this.syncCustomSpells(getCustomSpells());
     this.customHooks = nextHooks;
     this.loaded = true;
     console.log(`[${MODULE_ID}] Loaded ${this.spells.size} spell(s) from ${indexUrl}.`);
     return this.listSpells();
+  }
+
+  /**
+   * Rebuilds active spell map from built-in JSON definitions overlaid with world customSpells.
+   */
+  syncCustomSpells(customMap = {}) {
+    const merged = new Map();
+    for (const [id, spell] of this.baseSpells.entries()) {
+      merged.set(id, spell);
+    }
+    const nextCustomIds = new Set();
+    if (customMap && typeof customMap === "object") {
+      for (const [rawId, rawSpell] of Object.entries(customMap)) {
+        if (!rawSpell || typeof rawSpell !== "object") continue;
+        try {
+          const normalized = normalizeSpell(rawSpell);
+          const validation = validateSpell(normalized);
+          if (validation && validation.valid === false) {
+            console.warn(`[${MODULE_ID}] Skipping invalid custom spell "${rawId}":`, validation.errors ?? validation);
+            continue;
+          }
+          merged.set(normalized.id, normalized);
+          nextCustomIds.add(normalized.id);
+        } catch (err) {
+          console.warn(`[${MODULE_ID}] Error normalizing custom spell "${rawId}":`, err);
+        }
+      }
+    }
+    this.spells = merged;
+    this.customSpellIds = nextCustomIds;
+    return this.listSpells();
+  }
+
+  /**
+   * Returns true if the spell id ships with the built-in module JSON library.
+   */
+  isBuiltIn(spellId) {
+    if (!spellId) return false;
+    return this.baseSpells.has(String(spellId).trim());
+  }
+
+  /**
+   * Returns true if the spell id has a saved custom/edited entry in world customSpells.
+   */
+  hasCustomVersion(spellId) {
+    if (!spellId) return false;
+    return this.customSpellIds.has(String(spellId).trim());
   }
 
   /**

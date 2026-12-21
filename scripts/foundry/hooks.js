@@ -2164,9 +2164,11 @@ export function registerFoundryHooks({ registry, overlay, apiHelpers = {} }) {
   });
 
   // 4. Interactive chat card button bindings with Player-safe local re-render and GM-only enforcement
-  globalThis.Hooks.on("renderChatMessage", (message, html) => {
+  const handleRenderChatMessage = (message, html) => {
     const root = html instanceof HTMLElement ? html : html?.[0];
     if (!root?.querySelectorAll) return;
+    if (root.dataset?.sfBound === "1") return;
+    if (root.dataset) root.dataset.sfBound = "1";
 
     const isGM = Boolean(globalThis.game?.user?.isGM);
     const msgFlags = message?.flags?.[MODULE_ID];
@@ -2569,7 +2571,14 @@ export function registerFoundryHooks({ registry, overlay, apiHelpers = {} }) {
         }
       });
     }
-  });
+  };
+
+  const foundryGen = Number(globalThis.game?.release?.generation ?? 0);
+  if (foundryGen >= 13) {
+    globalThis.Hooks.on("renderChatMessageHTML", handleRenderChatMessage);
+  } else {
+    globalThis.Hooks.on("renderChatMessage", handleRenderChatMessage);
+  }
 
   // 5. Cleanup on ActiveEffect deletion
   globalThis.Hooks.on("deleteActiveEffect", async (effect, options, userId) => {

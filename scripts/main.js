@@ -9,7 +9,13 @@ import { MODULE_ID } from "./shared/spell-schema.js";
 import { SpellRegistry } from "./foundry/spell-registry.js";
 import { CanvasOverlay } from "./foundry/canvas-overlay.js";
 import { registerFoundryHooks } from "./foundry/hooks.js";
-import { registerSettings, isTextEffectivelyEnabled } from "./foundry/settings.js";
+import {
+  registerSettings,
+  isTextEffectivelyEnabled,
+  getCustomSpells,
+  saveCustomSpell,
+  deleteCustomSpell
+} from "./foundry/settings.js";
 import { openSpellForgeUI } from "./foundry/foundry-ui.js";
 
 const registry = new SpellRegistry({ basePath: `modules/${MODULE_ID}` });
@@ -63,8 +69,33 @@ function createPublicApi() {
     /**
      * Opens the in-Foundry Spell Forge Manager window.
      */
-    openUI() {
-      return openSpellForgeUI({ registry, overlay, api: publicApi });
+    openUI(opts = {}) {
+      return openSpellForgeUI({ registry, overlay, api: publicApi, ...opts });
+    },
+
+    /**
+     * Opens the in-Foundry Spell Creator directly (optionally loading a spellId).
+     */
+    openCreator(spellId = null) {
+      return openSpellForgeUI({ registry, overlay, api: publicApi, initialTab: "creator", spellId });
+    },
+
+    /**
+     * Saves a custom or edited spell to world storage and refreshes the live registry.
+     */
+    async saveCustomSpell(spell) {
+      const saved = await saveCustomSpell(spell);
+      registry.syncCustomSpells(getCustomSpells());
+      return saved;
+    },
+
+    /**
+     * Deletes a custom spell (or reverts a built-in spell to its default JSON) and refreshes the registry.
+     */
+    async deleteCustomSpell(spellId) {
+      const next = await deleteCustomSpell(spellId);
+      registry.syncCustomSpells(getCustomSpells());
+      return next;
     },
 
     /**
@@ -170,6 +201,7 @@ Hooks.once("init", () => {
   console.log(`[${MODULE_ID}] Initializing Spell Forge (zero-dependency animated spell library)...`);
   registerSettings({
     onChange: () => {
+      registry.syncCustomSpells(getCustomSpells());
       overlay.syncTextSetting(isTextEffectivelyEnabled());
     },
     onOpenManager: () => {
@@ -205,14 +237,17 @@ Hooks.on("canvasReady", () => {
 });
 
 Hooks.on("getSceneControlButtons", (controls) => {
+  const openHandler = () => {
+    openSpellForgeUI({ registry, overlay, api: publicApi });
+  };
   const tool = {
     name: "spell-forge-manager",
     title: "Spell Forge Manager",
-    icon: "fas fa-hat-wizard",
+    icon: "fa-solid fa-hat-wizard",
     button: true,
-    onClick: () => {
-      openSpellForgeUI({ registry, overlay, api: publicApi });
-    }
+    visible: true,
+    onChange: openHandler,
+    onClick: openHandler
   };
 
   if (Array.isArray(controls)) {
@@ -225,7 +260,10 @@ Hooks.on("getSceneControlButtons", (controls) => {
   } else if (controls && typeof controls === "object") {
     const tokenGroup = controls.tokens ?? controls.token;
     if (tokenGroup?.tools && typeof tokenGroup.tools === "object") {
-      tokenGroup.tools[tool.name] = tool;
+      tokenGroup.tools[tool.name] = {
+        ...tool,
+        order: Object.keys(tokenGroup.tools).length
+      };
     }
   }
 });

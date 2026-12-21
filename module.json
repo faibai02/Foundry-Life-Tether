@@ -1,11 +1,11 @@
 {
   "id": "life-tether-spell",
   "title": "Spell Forge — Animated Spell Library",
-  "description": "Zero-dependency pure-code animated spell library for Foundry VTT (D&D 5e) with built-in canvas animations, interactive chat cards, and automation for Life Tether, Fireball, Arcane Shield, and Chain Lightning.",
-  "version": "1.1.0",
+  "description": "Zero-dependency pure-code animated spell library for Foundry VTT (D&D 5e) with 19 animated spells, interactive Range/AoE targeting, dice & chat automation, and an in-game Spell Creator & Animation Editor.",
+  "version": "1.2.0",
   "compatibility": {
     "minimum": "11",
-    "verified": "12"
+    "verified": "13"
   },
   "authors": [
     {
@@ -22,5 +22,5 @@
   "relationships": {},
   "url": "https://github.com/faibai02/Foundry-Life-Tether",
   "manifest": "https://raw.githubusercontent.com/faibai02/Foundry-Life-Tether/main/module.json",
-  "download": "https://github.com/faibai02/Foundry-Life-Tether/releases/download/v1.1.0/life-tether-spell.zip"
+  "download": "https://github.com/faibai02/Foundry-Life-Tether/releases/download/v1.2.0/life-tether-spell.zip"
 }

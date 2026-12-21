@@ -3,7 +3,7 @@
  * Battlemap floating text is strictly OFF by default at both world and client scope.
  */
 
-import { MODULE_ID } from "../shared/spell-schema.js";
+import { MODULE_ID, normalizeSpell, validateSpell } from "../shared/spell-schema.js";
 
 export const DEFAULT_GLOBAL_CONFIG = {
   enableAnimations: true,
@@ -89,6 +89,38 @@ export async function resetSpellOverride(spellId) {
     }
   }
   return overrides;
+}
+
+export function getCustomSpells() {
+  const stored = getSafeSetting("customSpells", {});
+  return stored && typeof stored === "object" ? deepClone(stored) : {};
+}
+
+export async function saveCustomSpell(rawSpell) {
+  const normalized = normalizeSpell(rawSpell);
+  const validation = validateSpell(normalized);
+  if (validation && validation.valid === false) {
+    const errors = Array.isArray(validation.errors) ? validation.errors.join("; ") : String(validation.errors || "Invalid spell");
+    throw new Error(`Invalid spell "${normalized?.id || "unknown"}": ${errors}`);
+  }
+  const customSpells = getCustomSpells();
+  customSpells[normalized.id] = normalized;
+  if (globalThis.game?.settings?.set) {
+    await globalThis.game.settings.set(MODULE_ID, "customSpells", customSpells);
+  }
+  return normalized;
+}
+
+export async function deleteCustomSpell(spellId) {
+  const key = String(spellId || "").trim();
+  const customSpells = getCustomSpells();
+  if (key && Object.prototype.hasOwnProperty.call(customSpells, key)) {
+    delete customSpells[key];
+    if (globalThis.game?.settings?.set) {
+      await globalThis.game.settings.set(MODULE_ID, "customSpells", customSpells);
+    }
+  }
+  return customSpells;
 }
 
 /**
@@ -257,6 +289,15 @@ export function registerSettings({ onChange = null, onOpenManager = null } = {})
 
   globalThis.game.settings.register(MODULE_ID, "spellOverrides", {
     name: "Spell Forge Per-Spell Overrides",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: {},
+    onChange: handleChange
+  });
+
+  globalThis.game.settings.register(MODULE_ID, "customSpells", {
+    name: "Spell Forge Custom Spells",
     scope: "world",
     config: false,
     type: Object,
