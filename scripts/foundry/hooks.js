@@ -9,14 +9,18 @@ import {
   calculateMaxTargets,
   calculateTransferDamage,
   isSelfTargetSpell,
-  isSaveOnlyEffectSpell
+  isSaveOnlyEffectSpell,
+  isMultiHitSpell,
+  calculateHitCount
 } from "../shared/spell-schema.js";
 import {
   computeTargetDamage,
   computeUpcastFormula,
   computeConcentrationDc,
+  expandHitAllocations,
   findTokensInAoe,
   rollAttackRoll,
+  rollMultiHitDamage,
   doubleDiceFormulaForCrit,
   pickRandomPhrase,
   rollDiceFormula
@@ -746,6 +750,8 @@ export function registerFoundryHooks({ registry, overlay, apiHelpers = {} }) {
           casterPos: opts.casterPos ?? undefined,
           targetPos: opts.targetPos ?? undefined,
           aoeRadiusPx: opts.aoeRadiusPx ?? undefined,
+          delayOffsetMs: Number.isFinite(Number(opts.delayOffsetMs)) ? Number(opts.delayOffsetMs) : 0,
+          arcOffsetPx: Number.isFinite(Number(opts.arcOffsetPx)) ? Number(opts.arcOffsetPx) : 0,
           castLevel: contextVars.castLevel,
           damage: contextVars.damage,
           damageType: contextVars.damageType,
@@ -933,10 +939,6 @@ export function registerFoundryHooks({ registry, overlay, apiHelpers = {} }) {
       return null;
     }
 
-    let castLevel = Number(
-      opts.castLevel ?? opts.item?.system?.level ?? spell.mechanics?.baseLevel ?? 1
-    );
-
     const mech = spell.mechanics ?? {};
     const aoeCfg = mech.aoe ?? {};
     const diceCfg = mech.dice ?? {};
@@ -946,6 +948,8 @@ export function registerFoundryHooks({ registry, overlay, apiHelpers = {} }) {
     const statusCfg = mech.statusEffect ?? {};
     const isHealing = Boolean(healingCfg.enabled);
     const isSaveOnly = isSaveOnlyEffectSpell(spell);
+    const isMultiHit = isMultiHitSpell(spell);
+    const multiHitCfg = mech.multiHit ?? {};
     const rawBaseLevel = Number(mech.baseLevel ?? 1);
     let castLevel = Number(
       rawBaseLevel === 0 && opts.castLevel === undefined
@@ -954,11 +958,12 @@ export function registerFoundryHooks({ registry, overlay, apiHelpers = {} }) {
     );
     if (!Number.isFinite(castLevel)) castLevel = rawBaseLevel === 0 ? 0 : 1;
 
-    const maxTargets = calculateMaxTargets(mech, castLevel);
+    const maxTargets = isMultiHit ? calculateHitCount(mech, castLevel) : calculateMaxTargets(mech, castLevel);
 
     // Step 1: Optional Interactive Range Ring + Cursor AoE Placement OR Self-Centered AoE OR Multi-Target Picking
     let placement = null;
     let pickedTargets = null;
+    let pickedAllocations = null;
     const isSelfCenteredAoe = Boolean(aoeCfg.enabled && Number(mech.rangeFt ?? 0) === 0);
 
     if (isSelfCenteredAoe) {
@@ -1001,25 +1006,271 @@ export function registerFoundryHooks({ registry, overlay, apiHelpers = {} }) {
       const preTargets = normalizeTargets(
         opts.targets ?? (opts.targetToken ? [opts.targetToken] : globalThis.game?.user?.targets)
       );
-      if (maxTargets > 1 || preTargets.length === 0) {
+      if (isMultiHit || maxTargets > 1 || preTargets.length === 0) {
         const picked = await startMultiTargetPicking({
           spell,
           casterToken,
           overlay,
           castLevel,
           maxTargets,
-          initialTargetIds: preTargets.map((t) => t.id)
+          initialTargetIds: preTargets.map((t) => t.id),
+          allowDuplicates: isMultiHit && multiHitCfg.allowDuplicateTargets !== false,
+          unitLabel: multiHit ? multiHitCfg.unitLabel : undefined
         });
         if (!picked) {
           return null; // User cancelled multi-target picking
         }
         pickedTargets = normalizeTargets(picked.targets);
+        pickedAllocations = Array.isArray(picked.allocations) ? picked.allocations : null;
       }
     }
 
     // Enforce 5e rule: only 1 active Concentration spell per caster
     if (mech.concentration && casterActor) {
       await breakCasterConcentration(casterToken, casterActor, { postChat: true });
+    }
+
+    // Step 1a: Multi-Hit / Charge Allocation workflow (Magic Missile, Scorching Ray, Eldritch Blast)
+    if (isMultiHit) {
+      const baseTargets = pickedTargets ?? normalizeTargets(
+        opts.targets ?? (opts.targetToken ? [opts.targetToken] : globalThis.game?.user?.targets)
+      );
+      const initialAllocs = pickedAllocations ?? (() => {
+        const list = [];
+        const budget = Math.max(1, calculateHitCount(mech, castLevel));
+        for (let i = 0; i < Math.min(baseTargets.length, budget); i += 1) {
+          list.push({ tokenId: baseTargets[i].id, count: 1, token: baseTargets[i] });
+        }
+        return list;
+      })();
+
+      if (initialAllocs.length === 0) {
+        await playSpellEvent(spell, "onNoTargets", {
+          casterToken,
+          targetToken: casterToken,
+          castLevel,
+          maxTargets,
+          targetCount: 0,
+          chat: opts.chat !== false
+        });
+        return { spell, casterToken, targets: [], maxTargets, castLevel };
+      }
+
+      const unitLabel = String(multiHitCfg.unitLabel || "hit").trim() || "hit";
+      const staggerMs = Math.max(0, Number(multiHitCfg.staggerMs ?? 120));
+      const arcSpread = Number(multiHitCfg.arcSpread ?? 55);
+      let finalAllocations = initialAllocs.map((a) => ({
+        tokenId: a.tokenId,
+        count: a.count,
+        token: a.token ?? resolveToken(a.tokenId)
+      })).filter((a) => a.token && a.count > 0);
+      let chosenFormula = computeUpcastFormula(diceCfg, rawBaseLevel, castLevel) || diceCfg.formula || "1d4+1";
+      let rollMode = multiHitCfg.rollMode === "singleShared" ? "singleShared" : "perHit";
+
+      if (globalCfg.enableDiceDialog && !opts.skipDiceDialog && typeof globalThis.Dialog === "function") {
+        const sceneAvailable = collectSceneTokensForAoe()
+          .filter((entry) => {
+            if (mech.targetFilter === "enemy") return entry.id !== casterToken.id && !entry.isAlly;
+            if (mech.targetFilter === "ally") return entry.isAlly || entry.id === casterToken.id;
+            return entry.id !== casterToken.id;
+          })
+          .map((entry) => entry.token);
+
+        const dialogResult = await openCastRollDialog({
+          spell,
+          casterToken,
+          casterActor,
+          castLevel,
+          placement: {
+            origin: baseTargets[0]?.center ?? casterToken.center,
+            targets: baseTargets,
+            enemies: baseTargets.filter((t) => !isTokenAlly(t)),
+            allies: baseTargets.filter((t) => isTokenAlly(t))
+          },
+          autoDetectFriendlyFire: false,
+          initialAllocations: finalAllocations,
+          availableTargets: sceneAvailable
+        });
+        if (!dialogResult) return null;
+
+        castLevel = dialogResult.castLevel;
+        chosenFormula = dialogResult.formula || chosenFormula;
+        rollMode = dialogResult.rollMode || rollMode;
+        if (Array.isArray(dialogResult.allocations) && dialogResult.allocations.length > 0) {
+          finalAllocations = dialogResult.allocations
+            .map((a) => ({ tokenId: a.tokenId, count: a.count, token: resolveToken(a.tokenId) }))
+            .filter((a) => a.token && a.count > 0);
+        }
+      }
+
+      if (finalAllocations.length === 0) return null;
+
+      const expanded = expandHitAllocations(finalAllocations);
+      const damageType = diceCfg.damageType || mech.damageType || "force";
+      const toHit = Number(attackCfg.bonus ?? casterActor?.system?.attributes?.spellatk ?? 7);
+      const unitTitle = unitLabel.charAt(0).toUpperCase() + unitLabel.slice(1);
+      let grandTotal = 0;
+      let resTargets = [];
+      let rollBreakdownSummary = "";
+
+      if (attackCfg.enabled) {
+        // Attack-Roll Multi-Hit (Scorching Ray, Eldritch Blast)
+        const byTarget = new Map();
+        for (const entry of finalAllocations) {
+          byTarget.set(entry.tokenId, {
+            token: entry.token,
+            hitCount: entry.count,
+            attackHits: [],
+            subtotal: 0
+          });
+        }
+
+        for (const hit of expanded) {
+          const targetToken = hit.token ?? resolveToken(hit.tokenId);
+          if (!targetToken) continue;
+          const targetAc = Number(targetToken.actor?.system?.attributes?.ac?.value ?? 10);
+          const atk = await evaluateAttackRoll(toHit, targetAc);
+          const hitFormula = atk.crit ? doubleDiceFormulaForCrit(chosenFormula) : chosenFormula;
+          const dmg = await evaluateRoll(hitFormula);
+          const dealt = atk.hit ? dmg.total : 0;
+
+          await playSpellEvent(spell, "onCast", {
+            casterToken,
+            targetToken,
+            castLevel,
+            damage: dealt,
+            damageType,
+            delayOffsetMs: hit.globalHitIndex * staggerMs,
+            arcOffsetPx: hit.arcOffset * arcSpread,
+            chat: false
+          });
+
+          const bucket = byTarget.get(hit.tokenId);
+          if (bucket) {
+            bucket.subtotal += dealt;
+            grandTotal += dealt;
+            bucket.attackHits.push({
+              label: `${unitTitle} ${hit.hitIndex + 1}`,
+              hit: atk.hit,
+              crit: atk.crit,
+              total: atk.total,
+              detail: atk.detail,
+              damage: dealt,
+              damageType,
+              formula: hitFormula,
+              breakdown: dmg.breakdown
+            });
+          }
+        }
+
+        resTargets = Array.from(byTarget.values()).map((bucket) => ({
+          tokenId: bucket.token.id,
+          name: bucket.token.name,
+          isAlly: isTokenAlly(bucket.token),
+          protection: "none",
+          saveOutcome: "failed",
+          saveRollTotal: null,
+          saveRollDetail: "",
+          hitCount: bucket.hitCount,
+          attackHits: bucket.attackHits,
+          calculatedDamage: bucket.subtotal,
+          applied: bucket.subtotal <= 0,
+          appliedDamage: bucket.subtotal <= 0 ? 0 : null
+        }));
+        rollBreakdownSummary = `${expanded.length} ${unitLabel}(s) rolled vs AC`;
+      } else {
+        // Auto-Hit Multi-Hit (Magic Missile)
+        const mhResult = rollMultiHitDamage({
+          allocations: finalAllocations,
+          formula: chosenFormula,
+          rollMode
+        });
+        grandTotal = mhResult.totalDamage;
+
+        for (const hit of expanded) {
+          const targetToken = hit.token ?? resolveToken(hit.tokenId);
+          if (!targetToken) continue;
+          await playSpellEvent(spell, "onCast", {
+            casterToken,
+            targetToken,
+            castLevel,
+            damage: grandTotal,
+            damageType,
+            delayOffsetMs: hit.globalHitIndex * staggerMs,
+            arcOffsetPx: hit.arcOffset * arcSpread,
+            chat: false
+          });
+        }
+
+        resTargets = mhResult.perTarget.map((pt) => {
+          const tok = resolveToken(pt.tokenId);
+          const breakdown = rollMode === "singleShared" && mhResult.sharedRoll
+            ? `${pt.count} x ${mhResult.sharedRoll.total} (${mhResult.sharedRoll.breakdown})`
+            : `[${pt.hits.map((h) => h.total).join(" + ")}]`;
+          return {
+            tokenId: pt.tokenId,
+            name: tok?.name || pt.tokenId,
+            isAlly: tok ? isTokenAlly(tok) : false,
+            protection: "none",
+            saveOutcome: "failed",
+            saveRollTotal: null,
+            saveRollDetail: "",
+            hitCount: pt.count,
+            hitBreakdown: breakdown,
+            calculatedDamage: pt.subtotal,
+            applied: false,
+            appliedDamage: null
+          };
+        });
+        rollBreakdownSummary = rollMode === "singleShared" && mhResult.sharedRoll
+          ? `Shared ${chosenFormula}: ${mhResult.sharedRoll.breakdown}`
+          : `${expanded.length} x ${chosenFormula}`;
+      }
+
+      const resolution = {
+        spellId: spell.id,
+        spellName: spell.name,
+        accentColor: spell.events?.onCast?.chat?.accentColor || "#a855f7",
+        icon: spell.events?.onCast?.chat?.icon || "",
+        castLevel,
+        casterId: casterToken.id,
+        casterName: casterToken.name,
+        rollFormula: `${expanded.length} x ${chosenFormula}`,
+        rollTotal: grandTotal,
+        rollBreakdown: rollBreakdownSummary,
+        damageType,
+        isMultiHit: true,
+        isAutoHit: Boolean(mech.autoHit),
+        unitLabel,
+        saveAbility: "",
+        saveDc: null,
+        halfOnSave: false,
+        protectionMode: "none",
+        targets: resTargets
+      };
+
+      const html = renderResolutionCardHtml(resolution, {
+        isGM: true,
+        viewRole: "gm",
+        showDmBadges: true,
+        assetBasePath: ASSET_BASE_PATH
+      });
+      const speaker = globalThis.ChatMessage?.getSpeaker
+        ? globalThis.ChatMessage.getSpeaker({ token: casterToken })
+        : undefined;
+
+      await globalThis.ChatMessage.create({
+        speaker,
+        content: html,
+        flags: {
+          [MODULE_ID]: {
+            spellId: spell.id,
+            resolution
+          }
+        }
+      });
+
+      return { spell, casterToken, targets: finalAllocations.map((a) => a.token), allocations: finalAllocations, resolution, castLevel };
     }
 
     // Step 1b: Save-Only Condition / Tether Effect Spells (e.g. Hold Person, Web, Life Tether)
@@ -1320,17 +1571,20 @@ export function registerFoundryHooks({ registry, overlay, apiHelpers = {} }) {
       const resTargets = activeTargets.map((tok) => {
         const isProtected = !isHealing && protectedSet.has(tok.id);
         const protection = isProtected ? dialogResult.protectionMode : "none";
+        const isSculpted = protection === "sculpt";
         const saveOutcome = isHealing
           ? "auto-saved"
           : (isProtected ? "auto-saved" : (saveCfg.enabled ? "pending" : "failed"));
         const calculatedDamage = isHealing
           ? rollResult.total
-          : computeTargetDamage({
-              totalDamage: rollResult.total,
-              saveOutcome,
-              halfOnSave,
-              protection
-            });
+          : (isSculpted
+            ? 0
+            : computeTargetDamage({
+                totalDamage: rollResult.total,
+                saveOutcome,
+                halfOnSave,
+                protection
+              }));
         return {
           tokenId: tok.id,
           name: tok.name,
@@ -1340,8 +1594,8 @@ export function registerFoundryHooks({ registry, overlay, apiHelpers = {} }) {
           saveRollTotal: null,
           saveRollDetail: "",
           calculatedDamage,
-          applied: false,
-          appliedDamage: null
+          applied: isSculpted,
+          appliedDamage: isSculpted ? 0 : null
         };
       });
 
@@ -2129,6 +2383,14 @@ export function registerFoundryHooks({ registry, overlay, apiHelpers = {} }) {
             const row = resolution.targets.find((t) => t.tokenId === targetId);
             if (!row || row.applied) return;
 
+            if (row.protection === "sculpt") {
+              row.applied = true;
+              row.appliedDamage = 0;
+              row.calculatedDamage = 0;
+              await updateResolutionMessage(message, resolution);
+              return;
+            }
+
             let amount = row.calculatedDamage;
             if (mode === "full") amount = resolution.rollTotal;
             else if (mode === "half") amount = Math.floor(resolution.rollTotal / 2);
@@ -2167,6 +2429,13 @@ export function registerFoundryHooks({ registry, overlay, apiHelpers = {} }) {
 
             for (const row of resolution.targets) {
               if (row.applied) continue;
+              if (row.protection === "sculpt") {
+                row.applied = true;
+                row.appliedDamage = 0;
+                row.calculatedDamage = 0;
+                changed = true;
+                continue;
+              }
               const amount = Number(row.calculatedDamage) || 0;
               const tok = resolveToken(row.tokenId);
               if (amount > 0 && tok) {

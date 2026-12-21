@@ -439,3 +439,75 @@ export function doubleDiceFormulaForCrit(formula) {
   });
   return formatDiceTerms(doubled);
 }
+
+const ARC_OFFSET_PATTERN = [0, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5];
+
+export function expandHitAllocations(allocations = []) {
+  const list = Array.isArray(allocations) ? allocations : [];
+  const expanded = [];
+  let globalHitIndex = 0;
+
+  for (const alloc of list) {
+    if (!alloc || typeof alloc !== "object") continue;
+    const count = Math.max(0, Math.round(Number(alloc.count) || 0));
+    if (count === 0) continue;
+    const tokenId = alloc.tokenId ?? alloc.token?.id ?? "";
+    const token = alloc.token ?? null;
+
+    for (let hitIndex = 0; hitIndex < count; hitIndex += 1) {
+      const arcOffset =
+        hitIndex < ARC_OFFSET_PATTERN.length
+          ? ARC_OFFSET_PATTERN[hitIndex]
+          : (hitIndex % 2 === 1 ? 1 : -1) * Math.ceil((hitIndex + 1) / 2) * 0.5;
+      expanded.push({
+        tokenId,
+        token,
+        hitIndex,
+        totalHitsForTarget: count,
+        globalHitIndex,
+        arcOffset
+      });
+      globalHitIndex += 1;
+    }
+  }
+
+  return expanded;
+}
+
+export function rollMultiHitDamage({
+  allocations = [],
+  formula = "1d4+1",
+  rollMode = "perHit",
+  rng = Math.random
+} = {}) {
+  const list = Array.isArray(allocations) ? allocations : [];
+  const mode = rollMode === "singleShared" ? "singleShared" : "perHit";
+  const sharedRoll = mode === "singleShared" ? rollDiceFormula(formula, rng) : null;
+  const perTarget = [];
+  let totalDamage = 0;
+
+  for (const alloc of list) {
+    if (!alloc || typeof alloc !== "object") continue;
+    const count = Math.max(0, Math.round(Number(alloc.count) || 0));
+    if (count === 0) continue;
+    const tokenId = alloc.tokenId ?? alloc.token?.id ?? "";
+    const hits = [];
+    let subtotal = 0;
+
+    for (let i = 0; i < count; i += 1) {
+      const r = mode === "singleShared"
+        ? { total: sharedRoll.total, breakdown: sharedRoll.breakdown, formula: sharedRoll.formula }
+        : (() => {
+            const single = rollDiceFormula(formula, rng);
+            return { total: single.total, breakdown: single.breakdown, formula: single.formula };
+          })();
+      hits.push(r);
+      subtotal += r.total;
+    }
+
+    totalDamage += subtotal;
+    perTarget.push({ tokenId, count, hits, subtotal });
+  }
+
+  return { totalDamage, sharedRoll, perTarget };
+}

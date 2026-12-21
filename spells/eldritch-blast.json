@@ -1,0 +1,221 @@
+{
+  "id": "eldritch-blast",
+  "name": "Eldritch Blast",
+  "aliases": ["eldritch beam", "warlock blast"],
+  "school": "evocation",
+  "level": 0,
+  "description": "A beam of crackling violet-magenta energy streaks toward a creature within range. The spell creates additional beams at higher tiers (2 at Tier 2, 3 at Tier 3, 4 at Tier 4).",
+  "mechanics": {
+    "preset": "beam",
+    "baseLevel": 0,
+    "upcastBaseTargets": 1,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 1,
+    "durationSeconds": 0,
+    "durationRounds": 0,
+    "concentration": false,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "materialText": ""
+    },
+    "attackRoll": {
+      "enabled": true,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "multiHit": {
+      "enabled": true,
+      "allowDuplicateTargets": true,
+      "unitLabel": "beam",
+      "rollMode": "perHit",
+      "staggerMs": 130,
+      "arcSpread": 32
+    },
+    "targetFilter": "enemy",
+    "overlayColors": {
+      "losBlockedColor": "#f43f5e",
+      "rangeRingColor": "#a855f7",
+      "targetPickColor": "#e879f9"
+    },
+    "rangeFt": 120,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#a855f7"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "1d10",
+      "upcastDice": "",
+      "upcastStepLevels": 1,
+      "damageType": "force",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": false,
+      "ability": "dex",
+      "halfOnSave": false,
+      "defaultDc": 15
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "force",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 6,
+    "damageType": "force",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "eb-beam",
+          "name": "Crackling Eldritch Beam",
+          "type": "beam",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 520,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 220,
+          "opacity": 0.98,
+          "blendMode": "lighter",
+          "color": "#c026d3",
+          "secondaryColor": "#6d28d9",
+          "scale": 0.95,
+          "speed": 2.0,
+          "seed": 2501,
+          "zIndex": 27,
+          "width": 8,
+          "strands": 4,
+          "turbulence": 1.35,
+          "particles": 24,
+          "pulseSpeed": 8.0,
+          "pulseAmount": 0.38,
+          "glow": 24
+        },
+        {
+          "id": "eb-impact",
+          "name": "Force Rupture Burst",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 60,
+          "duration": 460,
+          "persist": false,
+          "fadeIn": 15,
+          "fadeOut": 230,
+          "opacity": 0.92,
+          "blendMode": "lighter",
+          "color": "#e879f9",
+          "secondaryColor": "#7c3aed",
+          "scale": 0.72,
+          "speed": 1.45,
+          "seed": 2513,
+          "zIndex": 29,
+          "radius": 50,
+          "rings": 2,
+          "particles": 18,
+          "sparks": 20,
+          "glow": 18
+        }
+      ],
+      "texts": [
+        {
+          "id": "eb-txt",
+          "name": "Eldritch Blast Callout",
+          "enabled": false,
+          "alwaysShow": false,
+          "text": "ELDRITCH BLAST",
+          "preset": "glitch",
+          "anchor": "target",
+          "offsetX": 0,
+          "offsetY": -48,
+          "delay": 30,
+          "duration": 1000,
+          "fadeIn": 40,
+          "fadeOut": 260,
+          "fontFamily": "Consolas, monospace",
+          "fontSize": 19,
+          "fontWeight": "700",
+          "color": "#fae8ff",
+          "strokeColor": "#2e1065",
+          "strokeWidth": 3,
+          "glowColor": "#d946ef",
+          "glowBlur": 14,
+          "letterSpacing": 2,
+          "floatDistance": 18,
+          "intensity": 1.1
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Eldritch Blast",
+        "accentColor": "#c026d3",
+        "icon": "spark-orb.svg",
+        "textEffect": "typewriter",
+        "body": [
+          "**{{caster}}** fires crackling eldritch energy at **{{targets}}**."
+        ],
+        "buttons": []
+      }
+    },
+    "onNoTargets": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#c026d3", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onTargetLimit": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#c026d3", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "eb-dmg",
+          "name": "Void Spark",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 420,
+          "persist": false,
+          "fadeIn": 15,
+          "fadeOut": 200,
+          "opacity": 0.9,
+          "blendMode": "lighter",
+          "color": "#f0abfc",
+          "secondaryColor": "#6d28d9",
+          "scale": 0.68,
+          "speed": 1.4,
+          "seed": 2527,
+          "zIndex": 30,
+          "radius": 44,
+          "rings": 2,
+          "particles": 14,
+          "sparks": 16,
+          "glow": 16
+        }
+      ],
+      "texts": [],
+      "chat": { "enabled": false, "title": "", "accentColor": "#c026d3", "icon": "", "textEffect": "none", "body": [], "buttons": [] }
+    },
+    "onLosBreak": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#c026d3", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onLosRestore": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#c026d3", "icon": "", "textEffect": "none", "body": [], "buttons": [] } },
+    "onEnd": { "visuals": [], "texts": [], "chat": { "enabled": false, "title": "", "accentColor": "#c026d3", "icon": "", "textEffect": "none", "body": [], "buttons": [] } }
+  }
+}

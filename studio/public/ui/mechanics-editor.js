@@ -71,6 +71,31 @@ export function renderMechanicsEditor(container, state, callbacks) {
   if (!m.phrasePool) {
     m.phrasePool = { enabled: false, phrases: [], avoidRepeat: true };
   }
+  if (!m.statusEffect) {
+    m.statusEffect = {
+      enabled: false,
+      id: "",
+      label: "",
+      foundryStatusId: "",
+      applyOn: "fail",
+      repeatSaveEndOfTurn: false,
+      repeatSaveAbility: "wis",
+      persistVisualUntilBreak: true
+    };
+  }
+  if (!m.multiHit) {
+    m.multiHit = {
+      enabled: false,
+      allowDuplicateTargets: true,
+      unitLabel: "missile",
+      rollMode: "perHit",
+      staggerMs: 120,
+      arcSpread: 55
+    };
+  }
+  const se = m.statusEffect;
+  const mh = m.multiHit;
+  const statusIds = ["", "paralyzed", "restrained", "blessed", "hasted", "guided", "disadvantage", "tethered", "shielded"];
   const dt = m.damageTransfer;
   const aoe = m.aoe;
   const dice = m.dice;
@@ -369,6 +394,93 @@ export function renderMechanicsEditor(container, state, callbacks) {
           <label class="check-row">
             <input id="me-ff-careful" type="checkbox" ${ff.allowCarefulSpell ? "checked" : ""} />
             <span>Allow Careful Spell (auto-save for protected allies)</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="inspector-card">
+      <div class="inspector-card-title">
+        <span>Status Effect / Condition</span>
+        <label class="check-row">
+          <input id="me-se-enabled" type="checkbox" ${se.enabled ? "checked" : ""} />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label class="field-label">Status ID</label>
+          <select id="me-se-id">
+            ${statusIds.map((id) => `<option value="${escapeHtml(id)}" ${se.id === id ? "selected" : ""}>${escapeHtml(id || "-- none --")}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label">Apply On</label>
+          <select id="me-se-apply">
+            ${["fail", "hit", "cast"].map((a) => `<option value="${a}" ${(se.applyOn || "fail") === a ? "selected" : ""}>${a}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label">Display Label</label>
+          <input id="me-se-label" type="text" value="${escapeHtml(se.label || "")}" placeholder="Paralyzed" />
+        </div>
+        <div class="field">
+          <label class="field-label">Foundry Status ID</label>
+          <input id="me-se-foundry" class="mono" type="text" value="${escapeHtml(se.foundryStatusId || "")}" placeholder="paralyzed" />
+        </div>
+        <div class="field">
+          <label class="check-row">
+            <input id="me-se-repeat" type="checkbox" ${se.repeatSaveEndOfTurn ? "checked" : ""} />
+            <span>End-of-Turn Repeat Save</span>
+          </label>
+        </div>
+        <div class="field">
+          <label class="field-label">Repeat Save Ability</label>
+          <select id="me-se-ability">
+            ${saveAbilities.map((ab) => `<option value="${escapeHtml(ab)}" ${(se.repeatSaveAbility || "wis") === ab ? "selected" : ""}>${escapeHtml(ab.toUpperCase())}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field field-full">
+          <label class="check-row">
+            <input id="me-se-persist" type="checkbox" ${se.persistVisualUntilBreak !== false ? "checked" : ""} />
+            <span>Keep Visual Persistent Until Broken</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="inspector-card">
+      <div class="inspector-card-title">
+        <span>Multi-Hit / Charge Allocation</span>
+        <label class="check-row">
+          <input id="me-mh-enabled" type="checkbox" ${mh.enabled ? "checked" : ""} />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label class="field-label">Unit Label</label>
+          <input id="me-mh-unit" type="text" value="${escapeHtml(mh.unitLabel || "missile")}" placeholder="dart / ray / beam" />
+        </div>
+        <div class="field">
+          <label class="field-label">Roll Mode</label>
+          <select id="me-mh-rollmode">
+            <option value="perHit" ${mh.rollMode !== "singleShared" ? "selected" : ""}>perHit (roll each)</option>
+            <option value="singleShared" ${mh.rollMode === "singleShared" ? "selected" : ""}>singleShared (RAW)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label">Stagger (ms)</label>
+          <input id="me-mh-stagger" type="number" min="0" max="1000" step="10" value="${safeNum(mh.staggerMs, 120)}" />
+        </div>
+        <div class="field">
+          <label class="field-label">Arc Spread (px)</label>
+          <input id="me-mh-spread" type="number" min="0" max="200" step="5" value="${safeNum(mh.arcSpread, 55)}" />
+        </div>
+        <div class="field field-full">
+          <label class="check-row">
+            <input id="me-mh-dup" type="checkbox" ${mh.allowDuplicateTargets !== false ? "checked" : ""} />
+            <span>Allow stacking multiple hits on same target</span>
           </label>
         </div>
       </div>
@@ -703,5 +815,65 @@ export function renderMechanicsEditor(container, state, callbacks) {
       });
       notify();
     });
+  });
+
+  // Status Effect / Condition handlers
+  container.querySelector("#me-se-enabled")?.addEventListener("change", (e) => {
+    se.enabled = e.target.checked;
+    notify();
+  });
+  container.querySelector("#me-se-id")?.addEventListener("change", (e) => {
+    se.id = e.target.value;
+    notify();
+  });
+  container.querySelector("#me-se-apply")?.addEventListener("change", (e) => {
+    se.applyOn = e.target.value;
+    notify();
+  });
+  container.querySelector("#me-se-label")?.addEventListener("input", (e) => {
+    se.label = e.target.value;
+    notify();
+  });
+  container.querySelector("#me-se-foundry")?.addEventListener("input", (e) => {
+    se.foundryStatusId = e.target.value.trim();
+    notify();
+  });
+  container.querySelector("#me-se-repeat")?.addEventListener("change", (e) => {
+    se.repeatSaveEndOfTurn = e.target.checked;
+    notify();
+  });
+  container.querySelector("#me-se-ability")?.addEventListener("change", (e) => {
+    se.repeatSaveAbility = e.target.value;
+    notify();
+  });
+  container.querySelector("#me-se-persist")?.addEventListener("change", (e) => {
+    se.persistVisualUntilBreak = e.target.checked;
+    notify();
+  });
+
+  // Multi-Hit / Charge Allocation handlers
+  container.querySelector("#me-mh-enabled")?.addEventListener("change", (e) => {
+    mh.enabled = e.target.checked;
+    notify();
+  });
+  container.querySelector("#me-mh-unit")?.addEventListener("input", (e) => {
+    mh.unitLabel = e.target.value.trim() || "missile";
+    notify();
+  });
+  container.querySelector("#me-mh-rollmode")?.addEventListener("change", (e) => {
+    mh.rollMode = e.target.value;
+    notify();
+  });
+  container.querySelector("#me-mh-stagger")?.addEventListener("input", (e) => {
+    mh.staggerMs = Math.max(0, Math.min(1000, safeNum(e.target.value, 120)));
+    notify();
+  });
+  container.querySelector("#me-mh-spread")?.addEventListener("input", (e) => {
+    mh.arcSpread = Math.max(0, Math.min(200, safeNum(e.target.value, 55)));
+    notify();
+  });
+  container.querySelector("#me-mh-dup")?.addEventListener("change", (e) => {
+    mh.allowDuplicateTargets = e.target.checked;
+    notify();
   });
 }

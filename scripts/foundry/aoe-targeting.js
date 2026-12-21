@@ -181,7 +181,7 @@ function drawTokenHighlight(ctx, entry, isAlly) {
   ctx.restore();
 }
 
-function drawNumberedBadge(ctx, entry, orderNumber, color = "#39ff88") {
+function drawNumberedBadge(ctx, entry, labelText, color = "#39ff88") {
   const invScale = getInvWorldScale();
   const r = Math.max(20, (entry.radius || 30) + 6);
   const badgeR = 13 * invScale;
@@ -197,11 +197,11 @@ function drawNumberedBadge(ctx, entry, orderNumber, color = "#39ff88") {
   ctx.strokeStyle = "#0b111a";
   ctx.stroke();
 
-  ctx.font = `700 ${Math.round(13 * invScale)}px "Signika", "Segoe UI", sans-serif`;
+  ctx.font = `700 ${Math.round(12 * invScale)}px "Signika", "Segoe UI", sans-serif`;
   ctx.fillStyle = "#0b111a";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(String(orderNumber), bx, by + 0.5 * invScale);
+  ctx.fillText(String(labelText), bx, by + 0.5 * invScale);
   ctx.restore();
 }
 
@@ -289,6 +289,7 @@ export function startInteractiveTargeting({ spell, casterToken, overlay, castLev
       const distanceFt = Math.round(distPx / pxPerFt);
       const rangeExceeded = rangeFt > 0 && distanceFt > rangeFt;
       const sceneTokens = collectSceneTokens();
+      const includeCaster = (shape === "sphere" || shape === "cube") && rangeFt > 0;
       const result = findTokensInAoe({
         tokens: sceneTokens,
         origin: point,
@@ -297,7 +298,7 @@ export function startInteractiveTargeting({ spell, casterToken, overlay, castLev
         shape,
         sizePx,
         widthPx,
-        includeCaster: false
+        includeCaster
       });
       return { distanceFt, rangeExceeded, ...result };
     }
@@ -419,7 +420,9 @@ export function startMultiTargetPicking({
   overlay,
   castLevel = null,
   maxTargets = 1,
-  initialTargetIds = []
+  initialTargetIds = [],
+  allowDuplicates = undefined,
+  unitLabel = undefined
 }) {
   if (_activeCancel) {
     _activeCancel();
@@ -431,6 +434,11 @@ export function startMultiTargetPicking({
   }
 
   const mechanics = spell.mechanics ?? {};
+  const multiHitCfg = mechanics.multiHit ?? {};
+  const stackable = allowDuplicates !== undefined
+    ? Boolean(allowDuplicates)
+    : Boolean(multiHitCfg.enabled && multiHitCfg.allowDuplicateTargets !== false);
+  const resolvedUnit = String(unitLabel || multiHitCfg.unitLabel || "target").trim() || "target";
   const overlayColors = mechanics.overlayColors ?? {};
   const rangeRingColor = overlayColors.rangeRingColor || "#38bdf8";
   const targetFilter = String(mechanics.targetFilter || "any").toLowerCase();
@@ -464,11 +472,45 @@ export function startMultiTargetPicking({
   const seedTokens = collectSceneTokens();
   for (const id of Array.isArray(initialTargetIds) ? initialTargetIds : []) {
     if (selectedIds.length >= effectiveMax) break;
-    if (!id || selectedIds.includes(id)) continue;
+    if (!id) continue;
+    if (!stackable && selectedIds.includes(id)) continue;
     const entry = seedTokens.find((t) => t.id === id);
     if (entry && isTokenAllowedByFilter(entry) && isTokenInRange(entry)) {
       selectedIds.push(id);
     }
+  }
+
+  function countForToken(id) {
+    let n = 0;
+    for (const sid of selectedIds) {
+      if (sid === id) n += 1;
+    }
+    return n;
+  }
+
+  function decrementToken(id) {
+    const idx = selectedIds.lastIndexOf(id);
+    if (idx >= 0) {
+      selectedIds.splice(idx, 1);
+      return true;
+    }
+    return false;
+  }
+
+  function buildAllocations(sceneTokens) {
+    const byId = new Map();
+    for (const id of selectedIds) {
+      byId.set(id, (byId.get(id) ?? 0) + 1);
+    }
+    const allocations = [];
+    const uniqueTokens = [];
+    for (const [tokenId, count] of byId.entries()) {
+      const token = sceneTokens.find((t) => t.id === tokenId)?.token ?? null;
+      if (!token) continue;
+      allocations.push({ tokenId, count, token });
+      uniqueTokens.push(token);
+    }
+    return { allocations, uniqueTokens };
   }
 
   let cursor = { x: casterPos.x, y: casterPos.y };
@@ -481,7 +523,11 @@ export function startMultiTargetPicking({
 
     function updateHud() {
       if (labelEl) {
-        labelEl.textContent = `Pick Targets for ${spell.name} (L${effectiveLevel}): ${selectedIds.length} / ${effectiveMax}`;
+        if (stackable) {
+          labelEl.textContent = `Allocate ${selectedIds.length} / ${effectiveMax} ${resolvedUnit}(s) - Click to add, Shift/Right-click token to remove`;
+        } else {
+          labelEl.textContent = `Pick Targets for ${spell.name} (L${effectiveLevel}): ${selectedIds.length} / ${effectiveMax}`;
+        }
       }
       if (confirmBtn) {
         confirmBtn.disabled = selectedIds.length === 0;
@@ -491,11 +537,9 @@ export function startMultiTargetPicking({
     function confirmSelection() {
       if (selectedIds.length === 0) return;
       const sceneTokens = collectSceneTokens();
-      const chosenTokens = selectedIds
-        .map((id) => sceneTokens.find((t) => t.id === id)?.token)
-        .filter(Boolean);
-      syncUserTargets(chosenTokens);
-      finish({ targets: chosenTokens, rangeFt });
+      const { allocations, uniqueTokens } = buildAllocations(sceneTokens);
+      syncUserTargets(uniqueTokens);
+      finish({ targets: uniqueTokens, allocations, rangeFt });
     }
 
     // Mount floating HUD bar
@@ -572,7 +616,8 @@ export function startMultiTargetPicking({
           continue;
         }
 
-        if (selIdx >= 0) {
+        const count = countForToken(entry.id);
+        if (count > 0) {
           ctx.save();
           ctx.beginPath();
           ctx.arc(entry.x, entry.y, r, 0, Math.PI * 2);
@@ -582,7 +627,8 @@ export function startMultiTargetPicking({
           ctx.strokeStyle = accentColor;
           ctx.stroke();
           ctx.restore();
-          drawNumberedBadge(ctx, entry, selIdx + 1, accentColor);
+          const badgeLabel = stackable ? `x${count}` : String(selectedIds.indexOf(entry.id) + 1);
+          drawNumberedBadge(ctx, entry, badgeLabel, accentColor);
         } else if (isHovered) {
           ctx.save();
           ctx.beginPath();
@@ -603,23 +649,9 @@ export function startMultiTargetPicking({
       cursor = clientToWorld(evt.clientX, evt.clientY);
     };
 
-    const onPointerDown = (evt) => {
-      if (hudEl && hudEl.contains(evt.target)) return;
-
-      if (evt.button === 2) {
-        evt.preventDefault();
-        evt.stopPropagation();
-        finish(null);
-        return;
-      }
-      if (evt.button !== 0) return;
-
-      const board = globalThis.document?.getElementById?.("board");
-      if (board && evt.target !== board) return;
-
-      const worldPt = clientToWorld(evt.clientX, evt.clientY);
+    function hitTestToken(clientX, clientY) {
+      const worldPt = clientToWorld(clientX, clientY);
       const sceneTokens = collectSceneTokens();
-
       let hit = null;
       let bestDist = Infinity;
       for (const entry of sceneTokens) {
@@ -631,11 +663,43 @@ export function startMultiTargetPicking({
           hit = entry;
         }
       }
+      return hit;
+    }
 
+    const onPointerDown = (evt) => {
+      if (hudEl && hudEl.contains(evt.target)) return;
+
+      if (evt.button === 2) {
+        const hit = hitTestToken(evt.clientX, evt.clientY);
+        if (stackable && hit && countForToken(hit.id) > 0) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          decrementToken(hit.id);
+          updateHud();
+          return;
+        }
+        evt.preventDefault();
+        evt.stopPropagation();
+        finish(null);
+        return;
+      }
+      if (evt.button !== 0) return;
+
+      const board = globalThis.document?.getElementById?.("board");
+      if (board && evt.target !== board) return;
+
+      const hit = hitTestToken(evt.clientX, evt.clientY);
       if (!hit) return;
 
       evt.preventDefault();
       evt.stopPropagation();
+
+      if (stackable && evt.shiftKey) {
+        if (decrementToken(hit.id)) {
+          updateHud();
+        }
+        return;
+      }
 
       if (!isTokenAllowedByFilter(hit)) {
         globalThis.ui?.notifications?.warn?.(`${hit.name} is not a valid target for ${spell.name} (${targetFilter}).`);
@@ -647,16 +711,26 @@ export function startMultiTargetPicking({
         return;
       }
 
-      const existingIdx = selectedIds.indexOf(hit.id);
-      if (existingIdx >= 0) {
-        selectedIds.splice(existingIdx, 1);
-      } else if (selectedIds.length >= effectiveMax) {
-        globalThis.ui?.notifications?.warn?.(
-          `Maximum ${effectiveMax} target(s) allowed for ${spell.name} at Level ${effectiveLevel}.`
-        );
-        return;
-      } else {
+      if (stackable) {
+        if (selectedIds.length >= effectiveMax) {
+          globalThis.ui?.notifications?.warn?.(
+            `All ${effectiveMax} ${resolvedUnit}(s) already allocated for ${spell.name}.`
+          );
+          return;
+        }
         selectedIds.push(hit.id);
+      } else {
+        const existingIdx = selectedIds.indexOf(hit.id);
+        if (existingIdx >= 0) {
+          selectedIds.splice(existingIdx, 1);
+        } else if (selectedIds.length >= effectiveMax) {
+          globalThis.ui?.notifications?.warn?.(
+            `Maximum ${effectiveMax} target(s) allowed for ${spell.name} at Level ${effectiveLevel}.`
+          );
+          return;
+        } else {
+          selectedIds.push(hit.id);
+        }
       }
       updateHud();
     };
@@ -665,6 +739,10 @@ export function startMultiTargetPicking({
       if (hudEl && hudEl.contains(evt.target)) return;
       evt.preventDefault();
       evt.stopPropagation();
+      const hit = hitTestToken(evt.clientX, evt.clientY);
+      if (stackable && hit && countForToken(hit.id) > 0) {
+        return; // Decremented in pointerdown
+      }
       finish(null);
     };
 

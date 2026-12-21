@@ -33,6 +33,16 @@
     "acBonus": 0,
     "autoHit": false,
     "targetFilter": "ally",
+    "statusEffect": {
+      "enabled": true,
+      "id": "blessed",
+      "label": "Blessed (+1d4)",
+      "foundryStatusId": "",
+      "applyOn": "cast",
+      "repeatSaveEndOfTurn": false,
+      "repeatSaveAbility": "wis",
+      "persistVisualUntilBreak": true
+    },
     "rangeFt": 30,
     "aoe": {
       "enabled": false,

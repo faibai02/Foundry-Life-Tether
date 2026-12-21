@@ -29,7 +29,9 @@ const STARTER_SPELLS = [
   "spirit-guardians",
   "web",
   "haste",
-  "vicious-mockery"
+  "vicious-mockery",
+  "scorching-ray",
+  "eldritch-blast"
 ];
 const EMOJI_RE = /\p{Extended_Pictographic}/u;
 
@@ -295,7 +297,7 @@ describe("2. Spell library schema & starter assets", () => {
       assert.equal(typeof m.components?.material, "boolean", `${id} invalid components.material`);
     }
 
-    assert.equal(index.spells.length, 17, "Expected 17 SRD spells in spells/index.json");
+    assert.equal(index.spells.length, 19, "Expected 19 SRD spells in spells/index.json");
 
     // Spot-check Vicious Mockery cantrip config
     const vm = readJson(path.join(ROOT_DIR, "spells", "vicious-mockery.json"));
@@ -304,6 +306,21 @@ describe("2. Spell library schema & starter assets", () => {
     assert.equal(vm.mechanics.phrasePool.enabled, true);
     assert.ok(vm.mechanics.phrasePool.phrases.length >= 10);
     assert.equal(vm.mechanics.applyDisadvantageOnFail, true);
+
+    // Spot-check Milestone 8 multi-hit spells
+    const mm = readJson(path.join(ROOT_DIR, "spells", "magic-missile.json"));
+    assert.equal(mm.mechanics.multiHit.enabled, true);
+    assert.equal(mm.mechanics.multiHit.unitLabel, "dart");
+    const sr = readJson(path.join(ROOT_DIR, "spells", "scorching-ray.json"));
+    assert.equal(sr.mechanics.multiHit.enabled, true);
+    assert.equal(sr.mechanics.multiHit.unitLabel, "ray");
+    assert.equal(sr.mechanics.attackRoll.enabled, true);
+    const eb = readJson(path.join(ROOT_DIR, "spells", "eldritch-blast.json"));
+    assert.equal(eb.level, 0);
+    assert.equal(eb.mechanics.baseLevel, 0);
+    assert.equal(eb.mechanics.multiHit.enabled, true);
+    assert.equal(eb.mechanics.multiHit.unitLabel, "beam");
+    assert.equal(eb.mechanics.attackRoll.enabled, true);
 
     // Spot-check starter Fireball config
     const fireball = readJson(path.join(ROOT_DIR, "spells", "fireball.json"));
@@ -1724,13 +1741,14 @@ describe("14. Milestone 5: Mock Foundry VTT v11/v12 + D&D 5e v3/v4 Integration S
 
       const api = globalThis.SpellForge;
       assert.ok(api, "globalThis.SpellForge must be exposed");
-      assert.equal(api.listSpells().length, 17, "SpellRegistry must load all 17 spells");
+      assert.equal(api.listSpells().length, 19, "SpellRegistry must load all 19 spells");
 
       const diag = api.runDiagnostics();
       assert.equal(diag.ok, true, `Diagnostics failed: ${JSON.stringify(diag.checks)}`);
       assert.ok(Array.isArray(diag.checks) && diag.checks.length >= 4);
 
-      // 2) dnd5e.useItem (v3) + dnd5e.postUseActivity (v4 dedup) on Life Tether
+      // 2) dnd5e.useItem (v3) + dnd5e.postUseActivity (v4 dedup) on Fireball (direct damage) or Life Tether (save-only)
+      // In Milestone 7, Life Tether is a Save-Only Effect Spell: casting posts a Save-Only Resolution Card (no ActiveEffect until save fails).
       const ltItem = {
         id: "item-lt",
         name: "Life Tether",
@@ -1739,14 +1757,50 @@ describe("14. Milestone 5: Mock Foundry VTT v11/v12 + D&D 5e v3/v4 Integration S
         flags: { "life-tether-spell": { spellId: "life-tether" } },
         system: { level: 2 }
       };
+      const msgsBeforeCast = messages.length;
       await globalThis.Hooks.callAll("dnd5e.useItem", ltItem, { slotLevel: 2 }, {});
       await globalThis.Hooks.callAll("dnd5e.postUseActivity", { item: ltItem }, { scaling: 0 }, {});
       await new Promise((r) => setTimeout(r, 30));
 
-      assert.ok(wizActor.effects.length >= 1, "Life Tether cast should create caster ActiveEffect");
-      assert.ok(gobActor.effects.length >= 1, "Life Tether cast should create target ActiveEffect");
-      const effCountAfterDedup = wizActor.effects.length;
-      assert.equal(effCountAfterDedup, 1, "v3+v4 dedup must prevent duplicate effects");
+      const castMsgs = messages.slice(msgsBeforeCast);
+      assert.equal(castMsgs.length, 1, "v3+v4 dedup must emit exactly 1 Save-Only card for Life Tether");
+      assert.ok(castMsgs[0].flags?.["life-tether-spell"]?.resolution?.isSaveOnly === true, "Life Tether must emit Save-Only resolution card");
+
+      // Simulate failed save attaching ActiveEffects on caster & target so preApplyDamage & updateToken LoS tests run
+      await wizActor.createEmbeddedDocuments("ActiveEffect", [{
+        name: "Life Tether (Caster)",
+        flags: {
+          "life-tether-spell": {
+            spellId: "life-tether",
+            isCaster: true,
+            isTarget: false,
+            casterTokenId: wizToken.id,
+            targetTokenId: gobToken.id,
+            effectTag: `sf-life-tether-${wizToken.id}-${gobToken.id}`,
+            castLevel: 2,
+            concentration: true,
+            statusId: "tethered"
+          }
+        }
+      }]);
+      await gobActor.createEmbeddedDocuments("ActiveEffect", [{
+        name: "Life Tether (Target)",
+        flags: {
+          "life-tether-spell": {
+            spellId: "life-tether",
+            isCaster: false,
+            isTarget: true,
+            casterTokenId: wizToken.id,
+            targetTokenId: gobToken.id,
+            effectTag: `sf-life-tether-${wizToken.id}-${gobToken.id}`,
+            castLevel: 2,
+            concentration: true,
+            statusId: "tethered"
+          }
+        }
+      }]);
+      assert.equal(wizActor.effects.length, 1);
+      assert.equal(gobActor.effects.length, 1);
 
       // 3) dnd5e.preApplyDamage emits BOTH 50% transfer card AND Concentration Check card
       const msgBeforeDmg = messages.length;
@@ -2061,5 +2115,357 @@ describe("15. Milestone 6: Vicious Mockery, throw text, phrasePool & Disadvantag
     });
     assert.ok(atkHtml.includes("sf-pill-disadv"));
     assert.ok(atkHtml.includes("2d20kl1"));
+  });
+});
+
+describe("16. Milestone 7: Full 17-spell 5e audit, Save-Only cards & Sculpt Spells 0-damage guard", () => {
+  it("audits all 17 spells for targetFilter, isSelfTargetSpell, isSaveOnlyEffectSpell, and statusEffect", async () => {
+    const schema = await importProjectModule("scripts/shared/spell-schema.js");
+    const load = (id) => schema.normalizeSpell(readJson(path.join(ROOT_DIR, "spells", `${id}.json`)));
+
+    // ONLY arcane-shield & spirit-guardians are self-target spells
+    const selfSpells = STARTER_SPELLS.filter((id) => schema.isSelfTargetSpell(load(id)));
+    assert.deepEqual(selfSpells.sort(), ["arcane-shield", "spirit-guardians"]);
+
+    // Save-only effect spells
+    for (const id of ["hold-person", "web", "life-tether"]) {
+      assert.equal(schema.isSaveOnlyEffectSpell(load(id)), true, `${id} must be save-only`);
+    }
+
+    const hp = load("hold-person");
+    assert.equal(hp.level, 2);
+    assert.equal(hp.mechanics.targetFilter, "enemy");
+    assert.equal(hp.mechanics.upcastBaseTargets, 1);
+    assert.equal(hp.mechanics.upcastExtraTargets, 1);
+    assert.equal(hp.mechanics.statusEffect.id, "paralyzed");
+    assert.equal(hp.mechanics.statusEffect.foundryStatusId, "paralyzed");
+    assert.equal(hp.mechanics.statusEffect.repeatSaveEndOfTurn, true);
+
+    const web = load("web");
+    assert.equal(web.mechanics.statusEffect.id, "restrained");
+    assert.equal(web.mechanics.statusEffect.repeatSaveEndOfTurn, true);
+    assert.equal(web.mechanics.statusEffect.repeatSaveAbility, "str");
+
+    const bless = load("bless");
+    assert.equal(bless.mechanics.targetFilter, "ally");
+    assert.equal(bless.mechanics.upcastBaseTargets, 3);
+    assert.equal(bless.mechanics.statusEffect.id, "blessed");
+
+    const haste = load("haste");
+    assert.equal(haste.mechanics.targetFilter, "ally");
+    assert.equal(haste.mechanics.acBonus, 2);
+    assert.equal(haste.mechanics.statusEffect.id, "hasted");
+
+    const gb = load("guiding-bolt");
+    assert.equal(gb.mechanics.statusEffect.id, "guided");
+    assert.equal(gb.mechanics.statusEffect.applyOn, "hit");
+    assert.ok(gb.events.onCast.visuals.some((v) => v.type === "aura" && v.persist));
+
+    const cl = load("chain-lightning");
+    assert.equal(cl.mechanics.upcastBaseTargets, 4);
+    assert.equal(cl.mechanics.upcastExtraTargets, 1);
+
+    const sg = load("spirit-guardians");
+    assert.equal(sg.mechanics.targetFilter, "self");
+    assert.equal(sg.mechanics.rangeFt, 0);
+
+    const hw = load("healing-word");
+    const cw = load("cure-wounds");
+    assert.equal(hw.mechanics.targetFilter, "ally");
+    assert.equal(cw.mechanics.targetFilter, "ally");
+
+    const mm = load("magic-missile");
+    assert.equal(mm.mechanics.targetFilter, "enemy");
+    assert.equal(mm.mechanics.autoHit, true);
+    assert.equal(mm.mechanics.upcastBaseTargets, 3);
+  });
+
+  it("renders Sculpt Spells 0-dmg with NO Full/Half/Skip buttons, Save-Only cards, and Break Save cards", async () => {
+    const chat = await importProjectModule("scripts/shared/chat-renderer.js");
+
+    // Fireball Sculpt Spells regression
+    const fbHtml = chat.renderResolutionCardHtml(
+      {
+        spellId: "fireball",
+        spellName: "Fireball",
+        accentColor: "#ff6a1a",
+        castLevel: 3,
+        casterId: "wiz",
+        casterName: "Wizard",
+        rollFormula: "8d6",
+        rollTotal: 30,
+        rollBreakdown: "[4,4,4,4,4,4,3,3]",
+        damageType: "fire",
+        saveAbility: "dex",
+        saveDc: 15,
+        halfOnSave: true,
+        protectionMode: "sculpt",
+        targets: [
+          {
+            tokenId: "cleric",
+            name: "Cleric",
+            isAlly: true,
+            protection: "sculpt",
+            saveOutcome: "auto-saved",
+            saveRollTotal: null,
+            calculatedDamage: 0,
+            applied: true,
+            appliedDamage: 0
+          },
+          {
+            tokenId: "goblin",
+            name: "Goblin",
+            isAlly: false,
+            protection: "none",
+            saveOutcome: "failed",
+            saveRollTotal: 8,
+            saveRollDetail: "d20:6 +2",
+            calculatedDamage: 30,
+            applied: false,
+            appliedDamage: null
+          }
+        ]
+      },
+      { viewRole: "gm" }
+    );
+    assert.ok(fbHtml.includes("SCULPTED (0 dmg)"), "Sculpted row must display SCULPTED (0 dmg)");
+    assert.ok(fbHtml.includes("sf-pill-sculpt"));
+    // Only Goblin's row should contain Full/Half/Skip buttons (not Cleric's sculpted row)
+    const clericButtons = fbHtml.match(/data-sf-target-id="cleric"[^>]*data-sf-mode=/g) || [];
+    assert.equal(clericButtons.length, 0, "Sculpted ally row must have ZERO Full/Half/Skip buttons");
+
+    // Save-Only Resolution Card (Hold Person)
+    const hpHtml = chat.renderResolutionCardHtml(
+      {
+        spellId: "hold-person",
+        spellName: "Hold Person",
+        isSaveOnly: true,
+        statusId: "paralyzed",
+        statusLabel: "Paralyzed",
+        repeatSaveEndOfTurn: true,
+        repeatSaveAbility: "wis",
+        accentColor: "#a855f7",
+        castLevel: 3,
+        casterId: "wiz",
+        casterName: "Wizard",
+        saveAbility: "wis",
+        saveDc: 15,
+        targets: [
+          { tokenId: "gob", name: "Goblin", isAlly: false, saveOutcome: "failed", saveRollTotal: 7, statusApplied: true, broken: false },
+          { tokenId: "orc", name: "Orc", isAlly: false, saveOutcome: "saved", saveRollTotal: 17, statusApplied: false, broken: false },
+          { tokenId: "bnd", name: "Bandit", isAlly: false, saveOutcome: "failed", saveRollTotal: 5, statusApplied: false, broken: true }
+        ]
+      },
+      { viewRole: "gm" }
+    );
+    assert.ok(hpHtml.includes("Paralyzed"));
+    assert.ok(hpHtml.includes("sf-pill-status"));
+    assert.ok(hpHtml.includes("RESISTED"));
+    assert.ok(hpHtml.includes("FREED"));
+    assert.ok(hpHtml.includes('data-sf-action="rollBreakSave"'));
+    assert.ok(hpHtml.includes('data-sf-action="removeTargetStatus"'));
+    assert.equal(hpHtml.includes('data-sf-action="applyAllDamage"'), false, "Save-Only card must hide Apply All Damage");
+
+    // Break Save Card
+    const brkHtml = chat.renderBreakSaveCardHtml({
+      targetId: "gob",
+      targetName: "Goblin",
+      spellId: "hold-person",
+      spellName: "Hold Person",
+      statusLabel: "Paralyzed",
+      ability: "wis",
+      dc: 15,
+      status: "pending",
+      isAlly: false,
+      viewRole: "gm"
+    });
+    assert.ok(brkHtml.includes("sf-break-save-card"));
+    assert.ok(brkHtml.includes('data-sf-action="rollBreakSave"'));
+
+    // Auto-hit badge (Magic Missile)
+    const mmHtml = chat.renderResolutionCardHtml(
+      {
+        spellId: "magic-missile",
+        spellName: "Magic Missile",
+        isAutoHit: true,
+        accentColor: "#ec4899",
+        castLevel: 1,
+        casterId: "wiz",
+        casterName: "Wizard",
+        rollFormula: "1d4+1",
+        rollTotal: 4,
+        rollBreakdown: "[3]+1",
+        damageType: "force",
+        targets: [{ tokenId: "gob", name: "Goblin", isAlly: false, saveOutcome: "failed", calculatedDamage: 4, applied: false }]
+      },
+      { viewRole: "gm" }
+    );
+    assert.ok(mmHtml.includes("AUTO-HIT"));
+  });
+});
+
+describe("17. Milestone 8: Multi-Hit / Charge Allocation (Magic Missile, Scorching Ray, Eldritch Blast)", () => {
+  it("exports MULTI_HIT_ROLL_MODES, isMultiHitSpell, and calculateHitCount including cantrip tiers", async () => {
+    const schema = await importProjectModule("scripts/shared/spell-schema.js");
+    assert.deepEqual(schema.MULTI_HIT_ROLL_MODES, ["perHit", "singleShared"]);
+
+    const mm = schema.normalizeSpell(readJson(path.join(ROOT_DIR, "spells", "magic-missile.json")));
+    const sr = schema.normalizeSpell(readJson(path.join(ROOT_DIR, "spells", "scorching-ray.json")));
+    const eb = schema.normalizeSpell(readJson(path.join(ROOT_DIR, "spells", "eldritch-blast.json")));
+    const fb = schema.normalizeSpell(readJson(path.join(ROOT_DIR, "spells", "fireball.json")));
+
+    assert.equal(schema.isMultiHitSpell(mm), true);
+    assert.equal(schema.isMultiHitSpell(sr), true);
+    assert.equal(schema.isMultiHitSpell(eb), true);
+    assert.equal(schema.isMultiHitSpell(fb), false);
+
+    assert.equal(schema.calculateHitCount(mm.mechanics, 1), 3);
+    assert.equal(schema.calculateHitCount(mm.mechanics, 3), 5);
+    assert.equal(schema.calculateHitCount(sr.mechanics, 2), 3);
+    assert.equal(schema.calculateHitCount(sr.mechanics, 4), 5);
+    assert.equal(schema.calculateHitCount(eb.mechanics, 0), 1);
+    assert.equal(schema.calculateHitCount(eb.mechanics, 2), 3);
+    assert.equal(schema.calculateHitCount(eb.mechanics, 3), 4);
+  });
+
+  it("expands hit allocations with alternating arcOffsets and rolls perHit vs singleShared damage", async () => {
+    const tm = await importProjectModule("scripts/shared/targeting-math.js");
+    const expanded = tm.expandHitAllocations([
+      { tokenId: "gob", count: 3, token: { id: "gob", name: "Goblin" } },
+      { tokenId: "orc", count: 1, token: { id: "orc", name: "Orc" } }
+    ]);
+
+    assert.equal(expanded.length, 4);
+    assert.equal(expanded[0].tokenId, "gob");
+    assert.equal(expanded[0].arcOffset, 0);
+    assert.notEqual(expanded[1].arcOffset, 0);
+    assert.equal(expanded[1].arcOffset, -expanded[2].arcOffset, "arcOffsets should alternate symmetrically");
+    assert.equal(expanded[3].tokenId, "orc");
+    assert.equal(expanded[3].globalHitIndex, 3);
+
+    // perHit: separate roll per dart
+    const seq = [0, 0.25, 0.5, 0.99]; // 1d4 -> 1, 2, 3, 4 (+1 each => 2, 3, 4, 5)
+    let i = 0;
+    const perHit = tm.rollMultiHitDamage({
+      allocations: [{ tokenId: "gob", count: 3 }, { tokenId: "orc", count: 1 }],
+      formula: "1d4+1",
+      rollMode: "perHit",
+      rng: () => seq[i++] ?? 0.5
+    });
+    assert.equal(perHit.totalDamage, 14);
+    assert.equal(perHit.perTarget[0].hits.length, 3);
+    assert.equal(perHit.perTarget[0].subtotal, 9);
+    assert.equal(perHit.perTarget[1].subtotal, 5);
+
+    // singleShared: one shared roll multiplied by count
+    const shared = tm.rollMultiHitDamage({
+      allocations: [{ tokenId: "gob", count: 3 }, { tokenId: "orc", count: 1 }],
+      formula: "1d4+1",
+      rollMode: "singleShared",
+      rng: () => 0.5 // 1d4 -> 3 (+1 => 4)
+    });
+    assert.equal(shared.sharedRoll.total, 4);
+    assert.equal(shared.perTarget[0].subtotal, 12);
+    assert.equal(shared.perTarget[1].subtotal, 4);
+    assert.equal(shared.totalDamage, 16);
+  });
+
+  it("supports delayOffsetMs and arcOffsetPx without mutating source spell layers", async () => {
+    const { SpellAnimationEngine } = await importProjectModule("scripts/engine/animation-engine.js");
+    const mm = readJson(path.join(ROOT_DIR, "spells", "magic-missile.json"));
+    const projLayer = mm.events.onCast.visuals.find((v) => v.type === "projectile");
+    assert.ok(projLayer, "Magic Missile must have a projectile layer");
+    const origDelay = projLayer.delay;
+    const origArc = projLayer.arcHeight;
+
+    const engine = new SpellAnimationEngine({
+      assetBasePath: "/assets/textures/",
+      tokenResolver: (id) => (id === "c1" ? { x: 100, y: 200 } : { x: 400, y: 200 })
+    });
+    engine.playEvent(mm, "onCast", {
+      casterId: "c1",
+      targetId: "t1",
+      delayOffsetMs: 240,
+      arcOffsetPx: 58
+    });
+    assert.equal(projLayer.delay, origDelay, "Source layer delay must not be mutated");
+    assert.equal(projLayer.arcHeight, origArc, "Source layer arcHeight must not be mutated");
+    assert.ok(engine.getActiveCount() > 0);
+  });
+
+  it("renders xN unitLabel pills and HIT/CRIT/MISS attackHits chips on resolution cards", async () => {
+    const chat = await importProjectModule("scripts/shared/chat-renderer.js");
+
+    const mmHtml = chat.renderResolutionCardHtml(
+      {
+        spellId: "magic-missile",
+        spellName: "Magic Missile",
+        isMultiHit: true,
+        isAutoHit: true,
+        unitLabel: "dart",
+        accentColor: "#c084fc",
+        castLevel: 1,
+        casterId: "wiz",
+        casterName: "Wizard",
+        rollFormula: "1d4+1",
+        rollTotal: 11,
+        rollBreakdown: "[4 + 2 + 5]",
+        damageType: "force",
+        targets: [
+          {
+            tokenId: "gob",
+            name: "Goblin",
+            isAlly: false,
+            hitCount: 3,
+            hitRollsSummary: "[4 + 2 + 5]",
+            saveOutcome: "auto-hit",
+            calculatedDamage: 11,
+            applied: false
+          }
+        ]
+      },
+      { viewRole: "gm" }
+    );
+    assert.ok(mmHtml.includes("sf-pill-hits"));
+    assert.ok(mmHtml.includes("x3 dart"));
+    assert.ok(mmHtml.includes("AUTO-HIT"));
+
+    const srHtml = chat.renderResolutionCardHtml(
+      {
+        spellId: "scorching-ray",
+        spellName: "Scorching Ray",
+        isMultiHit: true,
+        unitLabel: "ray",
+        accentColor: "#ff6a1a",
+        castLevel: 2,
+        casterId: "wiz",
+        casterName: "Wizard",
+        rollFormula: "2d6",
+        rollTotal: 22,
+        rollBreakdown: "3 rays",
+        damageType: "fire",
+        targets: [
+          {
+            tokenId: "gob",
+            name: "Goblin",
+            isAlly: false,
+            hitCount: 3,
+            attackHits: [
+              { label: "Ray 1", hit: true, crit: false, damage: 8, detail: "18 vs AC 15" },
+              { label: "Ray 2", hit: false, crit: false, damage: 0, detail: "9 vs AC 15" },
+              { label: "Ray 3", hit: true, crit: true, damage: 14, detail: "Nat 20" }
+            ],
+            calculatedDamage: 22,
+            applied: false
+          }
+        ]
+      },
+      { viewRole: "gm" }
+    );
+    assert.ok(srHtml.includes("sf-hit-chips"));
+    assert.ok(srHtml.includes("sf-hit-chip-hit"));
+    assert.ok(srHtml.includes("sf-hit-chip-miss"));
+    assert.ok(srHtml.includes("sf-hit-chip-crit"));
+    assert.ok(srHtml.includes("x3 ray"));
   });
 });

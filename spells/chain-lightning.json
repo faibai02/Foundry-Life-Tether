@@ -8,7 +8,7 @@
   "mechanics": {
     "preset": "tether",
     "baseLevel": 6,
-    "upcastBaseTargets": 3,
+    "upcastBaseTargets": 4,
     "upcastStepLevels": 1,
     "upcastExtraTargets": 1,
     "durationSeconds": 0,

@@ -449,9 +449,9 @@
 }
 
 .sf-pill-sculpt {
-  background: #e3f0f4;
-  color: #185166;
-  border-color: #b5d3dd;
+  background: #e2f1e8;
+  color: #1f5c3e;
+  border-color: #9ec9b0;
 }
 
 .sf-pill-careful {
@@ -582,6 +582,138 @@
   line-height: 1.4;
   color: #3b1d5e;
   box-shadow: none;
+}
+
+/* Status Effect, Resisted, Freed, and Break-Save Cards */
+
+.sf-pill-status {
+  background: #f1e8f8;
+  color: #6b21a8;
+  border-color: #d6bce8;
+}
+
+.sf-pill-resisted {
+  background: var(--sf-surface-strong);
+  color: var(--sf-ink-muted);
+  border-color: var(--sf-hairline-strong);
+}
+
+.sf-pill-freed {
+  background: #e2f1e8;
+  color: #1f5c3e;
+  border-color: #a9d0b9;
+}
+
+.sf-break-save-card .sf-card-header,
+.sf-save-only-card .sf-card-header {
+  justify-content: space-between;
+}
+
+.sf-save-only-card .sf-res-header-text {
+  margin-right: auto;
+}
+
+.sf-break-save-card .sf-pill-status,
+.sf-break-save-card .sf-pill-freed {
+  margin-left: auto;
+}
+
+/* Multi-Hit / Charge Allocation Pills, Hit Chips & Steppers */
+
+.sf-pill-hits {
+  background: #ebeaf5;
+  color: #3c3a73;
+  border-color: #cbc8e4;
+}
+
+.sf-hit-summary {
+  font-family: var(--sf-font-mono);
+  font-size: 10.5px;
+  color: var(--sf-ink-muted);
+  line-height: 1.35;
+}
+
+.sf-hit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sf-hit-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--sf-hairline-strong);
+  font-family: var(--sf-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.sf-hit-chip-hit {
+  background: #f8e3e5;
+  color: #8f2230;
+  border-color: #dfb7bc;
+}
+
+.sf-hit-chip-crit {
+  background: #f4ebd8;
+  color: #7c4d0e;
+  border-color: #c99e49;
+}
+
+.sf-hit-chip-miss {
+  background: var(--sf-surface-strong);
+  color: var(--sf-ink-muted);
+  border-color: var(--sf-hairline-strong);
+}
+
+.sf-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  border: 1px solid var(--sf-hairline-strong);
+  border-radius: 8px;
+  background: var(--sf-canvas);
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.sf-stepper button {
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 0;
+  background: var(--sf-surface-strong);
+  color: var(--sf-ink);
+  font-family: var(--sf-font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.sf-stepper button:hover:not(:disabled) {
+  background: var(--sf-hairline);
+}
+
+.sf-stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sf-stepper .sf-stepper-val {
+  min-width: 26px;
+  padding: 0 6px;
+  text-align: center;
+  font-family: var(--sf-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sf-ink);
 }
 
 /* Floating dark-band HUD bar for on-canvas multi-target picking */

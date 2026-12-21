@@ -1,0 +1,306 @@
+{
+  "id": "scorching-ray",
+  "name": "Scorching Ray",
+  "aliases": [
+    "fire rays",
+    "flame beams"
+  ],
+  "school": "evocation",
+  "level": 2,
+  "description": "You create three rays of fire and hurl them at targets within range. Make a ranged spell attack for each ray; on a hit, the target takes 2d6 fire damage.",
+  "mechanics": {
+    "preset": "projectile",
+    "baseLevel": 2,
+    "upcastBaseTargets": 3,
+    "upcastStepLevels": 1,
+    "upcastExtraTargets": 1,
+    "durationSeconds": 0,
+    "durationRounds": 0,
+    "concentration": false,
+    "trackLineOfSight": false,
+    "castingTime": "action",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "materialText": ""
+    },
+    "attackRoll": {
+      "enabled": true,
+      "type": "ranged",
+      "bonus": 7
+    },
+    "healing": {
+      "enabled": false
+    },
+    "acBonus": 0,
+    "autoHit": false,
+    "applyDisadvantageOnFail": false,
+    "phrasePool": {
+      "enabled": false,
+      "phrases": [],
+      "avoidRepeat": true
+    },
+    "statusEffect": {
+      "enabled": false,
+      "id": "",
+      "label": "",
+      "foundryStatusId": "",
+      "applyOn": "fail",
+      "repeatSaveEndOfTurn": false,
+      "repeatSaveAbility": "wis",
+      "persistVisualUntilBreak": true
+    },
+    "multiHit": {
+      "enabled": true,
+      "allowDuplicateTargets": true,
+      "unitLabel": "ray",
+      "rollMode": "perHit",
+      "staggerMs": 140,
+      "arcSpread": 44
+    },
+    "targetFilter": "enemy",
+    "overlayColors": {
+      "losBlockedColor": "#ff6b2b",
+      "rangeRingColor": "#f97316",
+      "targetPickColor": "#fb923c"
+    },
+    "rangeFt": 120,
+    "aoe": {
+      "enabled": false,
+      "shape": "sphere",
+      "sizeFt": 20,
+      "widthFt": 5,
+      "color": "#f97316"
+    },
+    "dice": {
+      "enabled": true,
+      "formula": "2d6",
+      "upcastDice": "",
+      "upcastStepLevels": 1,
+      "damageType": "fire",
+      "bonus": 0
+    },
+    "save": {
+      "enabled": false,
+      "ability": "dex",
+      "halfOnSave": false,
+      "defaultDc": 15
+    },
+    "friendlyFire": {
+      "allowSculptSpells": false,
+      "allowCarefulSpell": false
+    },
+    "damageTransfer": {
+      "enabled": false,
+      "percent": 0,
+      "damageType": "fire",
+      "requireDmApproval": true
+    },
+    "defaultDamage": 7,
+    "damageType": "fire",
+    "customHook": ""
+  },
+  "events": {
+    "onCast": {
+      "visuals": [
+        {
+          "id": "sr-ray",
+          "name": "Blazing Fire Ray",
+          "type": "projectile",
+          "enabled": true,
+          "anchor": "caster",
+          "to": "target",
+          "delay": 0,
+          "duration": 420,
+          "persist": false,
+          "fadeIn": 20,
+          "fadeOut": 70,
+          "opacity": 1,
+          "blendMode": "lighter",
+          "color": "#ff5a1a",
+          "secondaryColor": "#fde047",
+          "scale": 0.92,
+          "speed": 1.65,
+          "seed": 2401,
+          "zIndex": 26,
+          "radius": 11,
+          "trailLength": 0.56,
+          "arcHeight": 0,
+          "particles": 24,
+          "glow": 22
+        },
+        {
+          "id": "sr-impact",
+          "name": "Ray Sear Burst",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 380,
+          "duration": 480,
+          "persist": false,
+          "fadeIn": 15,
+          "fadeOut": 240,
+          "opacity": 0.92,
+          "blendMode": "lighter",
+          "color": "#ff4814",
+          "secondaryColor": "#fde68a",
+          "scale": 0.72,
+          "speed": 1.35,
+          "seed": 2411,
+          "zIndex": 28,
+          "radius": 52,
+          "rings": 2,
+          "particles": 20,
+          "sparks": 16,
+          "glow": 18
+        }
+      ],
+      "texts": [
+        {
+          "id": "sr-txt",
+          "name": "Scorching Ray Callout",
+          "enabled": false,
+          "alwaysShow": false,
+          "text": "SCORCHING RAY",
+          "preset": "popScale",
+          "anchor": "target",
+          "offsetX": 0,
+          "offsetY": -48,
+          "delay": 380,
+          "duration": 1100,
+          "fadeIn": 60,
+          "fadeOut": 320,
+          "fontFamily": "Georgia, serif",
+          "fontSize": 20,
+          "fontWeight": "700",
+          "color": "#fff7ed",
+          "strokeColor": "#431407",
+          "strokeWidth": 3,
+          "glowColor": "#f97316",
+          "glowBlur": 14,
+          "letterSpacing": 2,
+          "floatDistance": 22,
+          "intensity": 1
+        }
+      ],
+      "chat": {
+        "enabled": true,
+        "title": "Scorching Ray",
+        "accentColor": "#f97316",
+        "icon": "spark-orb.svg",
+        "textEffect": "shimmer",
+        "body": [
+          "**{{caster}}** hurls blazing rays of fire at **{{targets}}** (Level {{level}})."
+        ],
+        "buttons": []
+      }
+    },
+    "onNoTargets": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#f97316",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onTargetLimit": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#f97316",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onDamage": {
+      "visuals": [
+        {
+          "id": "sr-dmg",
+          "name": "Ember Flare",
+          "type": "burst",
+          "enabled": true,
+          "anchor": "target",
+          "to": "target",
+          "delay": 0,
+          "duration": 440,
+          "persist": false,
+          "fadeIn": 15,
+          "fadeOut": 210,
+          "opacity": 0.9,
+          "blendMode": "lighter",
+          "color": "#fb923c",
+          "secondaryColor": "#fef08a",
+          "scale": 0.7,
+          "speed": 1.35,
+          "seed": 2423,
+          "zIndex": 30,
+          "radius": 46,
+          "rings": 2,
+          "particles": 16,
+          "sparks": 14,
+          "glow": 16
+        }
+      ],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#f97316",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onLosBreak": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#f97316",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onLosRestore": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#f97316",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    },
+    "onEnd": {
+      "visuals": [],
+      "texts": [],
+      "chat": {
+        "enabled": false,
+        "title": "",
+        "accentColor": "#f97316",
+        "icon": "",
+        "textEffect": "none",
+        "body": [],
+        "buttons": []
+      }
+    }
+  }
+}

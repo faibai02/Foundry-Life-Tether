@@ -32,6 +32,14 @@
     },
     "acBonus": 0,
     "autoHit": true,
+    "multiHit": {
+      "enabled": true,
+      "allowDuplicateTargets": true,
+      "unitLabel": "dart",
+      "rollMode": "perHit",
+      "staggerMs": 115,
+      "arcSpread": 58
+    },
     "targetFilter": "enemy",
     "rangeFt": 120,
     "aoe": {

@@ -79,6 +79,22 @@ export const CASTING_TIMES = [
   "minute"
 ];
 
+export const STATUS_EFFECT_IDS = [
+  "paralyzed",
+  "restrained",
+  "blessed",
+  "hasted",
+  "guided",
+  "disadvantage",
+  "tethered",
+  "shielded"
+];
+
+export const MULTI_HIT_ROLL_MODES = [
+  "perHit",
+  "singleShared"
+];
+
 export const PLACEHOLDERS = [
   "{{caster}}",
   "{{target}}",
@@ -108,7 +124,9 @@ const VALID_BUTTON_ACTIONS = new Set([
   "applyTargetDamage",
   "applyAllDamage",
   "rollConcentration",
-  "applyAttackDamage"
+  "applyAttackDamage",
+  "rollBreakSave",
+  "removeTargetStatus"
 ]);
 const VALID_BUTTON_STYLES = new Set(["primary", "danger", "success", "neutral"]);
 const VALID_PRESETS = new Set(["tether", "projectile", "burst", "aura", "custom"]);
@@ -118,6 +136,8 @@ const VALID_SAVE_ABILITIES = new Set(SAVE_ABILITIES);
 const VALID_CASTING_TIMES = new Set(CASTING_TIMES);
 const VALID_ATTACK_TYPES = new Set(["melee", "ranged"]);
 const VALID_TARGET_FILTERS = new Set(["any", "enemy", "ally", "self"]);
+const VALID_STATUS_APPLY_ON = new Set(["fail", "hit", "cast"]);
+const VALID_MULTI_HIT_MODES = new Set(MULTI_HIT_ROLL_MODES);
 
 let _idCounter = 1;
 
@@ -416,6 +436,24 @@ export function createDefaultSpell(id = "new-spell", name = "New Spell") {
         phrases: [],
         avoidRepeat: true
       },
+      statusEffect: {
+        enabled: false,
+        id: "",
+        label: "",
+        foundryStatusId: "",
+        applyOn: "fail",
+        repeatSaveEndOfTurn: false,
+        repeatSaveAbility: "wis",
+        persistVisualUntilBreak: true
+      },
+      multiHit: {
+        enabled: false,
+        allowDuplicateTargets: true,
+        unitLabel: "missile",
+        rollMode: "perHit",
+        staggerMs: 120,
+        arcSpread: 55
+      },
       targetFilter: "any",
       overlayColors: {
         losBlockedColor: "#ff6b2b",
@@ -635,6 +673,8 @@ export function normalizeSpell(raw) {
   const healSrc = mSrc.healing && typeof mSrc.healing === "object" ? mSrc.healing : {};
   const ovSrc = mSrc.overlayColors && typeof mSrc.overlayColors === "object" ? mSrc.overlayColors : {};
   const ppSrc = mSrc.phrasePool && typeof mSrc.phrasePool === "object" ? mSrc.phrasePool : {};
+  const seSrc = mSrc.statusEffect && typeof mSrc.statusEffect === "object" ? mSrc.statusEffect : {};
+  const mhSrc = mSrc.multiHit && typeof mSrc.multiHit === "object" ? mSrc.multiHit : {};
 
   const defaultDamageType =
     typeof mSrc.damageType === "string" && mSrc.damageType.trim() ? mSrc.damageType.trim() : "force";
@@ -673,6 +713,24 @@ export function normalizeSpell(raw) {
         ? ppSrc.phrases.map((p) => String(p ?? "").trim()).filter((p) => p.length > 0)
         : [],
       avoidRepeat: ppSrc.avoidRepeat !== false
+    },
+    statusEffect: {
+      enabled: Boolean(seSrc.enabled),
+      id: typeof seSrc.id === "string" ? seSrc.id.trim().toLowerCase() : "",
+      label: typeof seSrc.label === "string" ? seSrc.label.trim() : "",
+      foundryStatusId: typeof seSrc.foundryStatusId === "string" ? seSrc.foundryStatusId.trim().toLowerCase() : "",
+      applyOn: VALID_STATUS_APPLY_ON.has(seSrc.applyOn) ? seSrc.applyOn : "fail",
+      repeatSaveEndOfTurn: Boolean(seSrc.repeatSaveEndOfTurn),
+      repeatSaveAbility: VALID_SAVE_ABILITIES.has(seSrc.repeatSaveAbility) ? seSrc.repeatSaveAbility : "wis",
+      persistVisualUntilBreak: seSrc.persistVisualUntilBreak !== false
+    },
+    multiHit: {
+      enabled: Boolean(mhSrc.enabled),
+      allowDuplicateTargets: mhSrc.allowDuplicateTargets !== false,
+      unitLabel: typeof mhSrc.unitLabel === "string" && mhSrc.unitLabel.trim() ? mhSrc.unitLabel.trim() : "missile",
+      rollMode: VALID_MULTI_HIT_MODES.has(mhSrc.rollMode) ? mhSrc.rollMode : "perHit",
+      staggerMs: Math.round(clamp(toFiniteNumber(mhSrc.staggerMs, 120), 0, 1000)),
+      arcSpread: Math.round(clamp(toFiniteNumber(mhSrc.arcSpread, 55), 0, 200))
     },
     targetFilter: VALID_TARGET_FILTERS.has(mSrc.targetFilter) ? mSrc.targetFilter : "any",
     overlayColors: {
@@ -847,6 +905,25 @@ export function validateSpell(spell) {
         errors.push("mechanics.phrasePool.phrases must be an array of strings.");
       }
     }
+    if (m.statusEffect !== undefined) {
+      if (!m.statusEffect || typeof m.statusEffect !== "object") {
+        errors.push("mechanics.statusEffect must be an object.");
+      } else {
+        if (!VALID_STATUS_APPLY_ON.has(m.statusEffect.applyOn)) {
+          errors.push(`Invalid mechanics.statusEffect.applyOn: ${m.statusEffect.applyOn}`);
+        }
+        if (!VALID_SAVE_ABILITIES.has(m.statusEffect.repeatSaveAbility)) {
+          errors.push(`Invalid mechanics.statusEffect.repeatSaveAbility: ${m.statusEffect.repeatSaveAbility}`);
+        }
+      }
+    }
+    if (m.multiHit !== undefined) {
+      if (!m.multiHit || typeof m.multiHit !== "object") {
+        errors.push("mechanics.multiHit must be an object.");
+      } else if (!VALID_MULTI_HIT_MODES.has(m.multiHit.rollMode)) {
+        errors.push(`Invalid mechanics.multiHit.rollMode: ${m.multiHit.rollMode}`);
+      }
+    }
     if (!m.damageTransfer || typeof m.damageTransfer !== "object") {
       errors.push("mechanics.damageTransfer object is required.");
     }
@@ -928,4 +1005,26 @@ export function calculateTransferDamage(mechanics, incomingDamage) {
   const percent = clamp(toFiniteNumber(dt.percent, 0), 0, 200);
   if (percent <= 0) return 0;
   return Math.max(0, Math.floor((dmg * percent) / 100));
+}
+
+export function isSelfTargetSpell(spell) {
+  return spell?.mechanics?.targetFilter === "self";
+}
+
+export function isSaveOnlyEffectSpell(spell) {
+  const m = spell?.mechanics;
+  if (!m || typeof m !== "object") return false;
+  return Boolean(
+    m?.save?.enabled &&
+    !m?.dice?.enabled &&
+    (m?.statusEffect?.enabled || m?.damageTransfer?.enabled)
+  );
+}
+
+export function isMultiHitSpell(spell) {
+  return Boolean(spell?.mechanics?.multiHit?.enabled);
+}
+
+export function calculateHitCount(mechanics, castLevel) {
+  return calculateMaxTargets(mechanics, castLevel);
 }

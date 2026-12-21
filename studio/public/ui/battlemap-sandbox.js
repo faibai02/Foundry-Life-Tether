@@ -504,6 +504,8 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
         incomingDamage: opts.incomingDamage ?? damageAmount,
         damageType: opts.damageType || spell?.mechanics?.damageType || "",
         aoeRadiusPx: opts.aoeRadiusPx,
+        delayOffsetMs: Number.isFinite(Number(opts.delayOffsetMs)) ? Number(opts.delayOffsetMs) : undefined,
+        arcOffsetPx: Number.isFinite(Number(opts.arcOffsetPx)) ? Number(opts.arcOffsetPx) : undefined,
         forceText: Boolean(opts.forceText),
         vars: resolvedVars
       });
@@ -811,6 +813,8 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
   function getTargetingHits() {
     if (!targetingState) return { inside: [], enemies: [], allies: [] };
     const caster = getCaster();
+    const isSelfOriginShape = targetingState.shape === "cone" || targetingState.shape === "line";
+    const includeCaster = !isSelfOriginShape && targetingState.rangeFt > 0;
     return findTokensInAoe({
       tokens: getVisibleTokens(),
       origin: { x: targetingState.cursorX, y: targetingState.cursorY },
@@ -819,7 +823,7 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
       shape: targetingState.shape,
       sizePx: targetingState.sizePx,
       widthPx: targetingState.widthPx,
-      includeCaster: false
+      includeCaster
     });
   }
 
@@ -970,6 +974,19 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
     ctx.restore();
   }
 
+  function isTokenFriendly(tk) {
+    return Boolean(tk && (tk.isAlly || tk.role === "caster" || tk.role === "ally" || tk.disposition === "friendly"));
+  }
+
+  function isTokenValidForFilter(tk, filter, caster) {
+    if (!tk) return false;
+    const f = String(filter || "any").toLowerCase();
+    if (f === "ally") return isTokenFriendly(tk);
+    if (f === "enemy") return !isTokenFriendly(tk);
+    if (f === "self") return caster && tk.id === caster.id;
+    return caster ? tk.id !== caster.id : true;
+  }
+
   function startMultiTargetPicking(spell, pickOpts = {}) {
     if (!spell) return false;
     cancelAoeTargeting(true);
@@ -979,9 +996,23 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
     const maxTargets = Math.max(1, Math.round(Number(pickOpts.maxTargets) || 1));
     const rangeFt = Math.max(0, Number(spell.mechanics?.rangeFt ?? 60));
     const rangePx = rangeFt * PX_PER_FT;
+    const targetFilter = String(pickOpts.targetFilter || spell.mechanics?.targetFilter || "any").toLowerCase();
+    const allowDuplicates = Boolean(pickOpts.allowDuplicates ?? (spell.mechanics?.multiHit?.enabled && spell.mechanics?.multiHit?.allowDuplicateTargets !== false));
+    const unitLabel = String(pickOpts.unitLabel || spell.mechanics?.multiHit?.unitLabel || "target");
+    const caster = getCaster();
     const initialIds = Array.isArray(pickOpts.initialTargetIds)
-      ? pickOpts.initialTargetIds.filter((id) => tokens.some((t) => t.id === id)).slice(0, maxTargets)
+      ? pickOpts.initialTargetIds
+          .filter((id) => {
+            const tk = tokens.find((t) => t.id === id);
+            return tk && isTokenValidForFilter(tk, targetFilter, caster);
+          })
+          .slice(0, maxTargets)
       : [];
+
+    const allocMap = new Map();
+    for (const id of initialIds) {
+      allocMap.set(id, (allocMap.get(id) || 0) + 1);
+    }
 
     pickingState = {
       spell,
@@ -989,15 +1020,33 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
       maxTargets,
       rangeFt,
       rangePx,
-      selectedIds: initialIds,
+      targetFilter,
+      allowDuplicates,
+      unitLabel,
+      selectedIds: allowDuplicates ? Array.from(allocMap.keys()) : initialIds,
+      allocMap,
       hoverId: null,
       onConfirm: pickOpts.onConfirm,
       onCancel: pickOpts.onCancel
     };
     canvas.style.cursor = "pointer";
     renderPickerHud();
-    setHud(`Pick up to ${maxTargets} target(s) for ${spell.name} (L${lvl})`, "warn");
+    const filterLabel = targetFilter === "ally" ? " ally" : targetFilter === "enemy" ? " enemy" : "";
+    const lvlTag = Number(spell.level ?? spell.mechanics?.baseLevel ?? 1) === 0 ? "Cantrip" : `L${lvl}`;
+    if (allowDuplicates) {
+      setHud(`Allocate ${maxTargets} ${unitLabel}(s) for ${spell.name} (${lvlTag}) - Click to stack, Shift/Right-click to remove`, "warn");
+    } else {
+      setHud(`Pick up to ${maxTargets}${filterLabel} target(s) for ${spell.name} (${lvlTag})`, "warn");
+    }
     return true;
+  }
+
+  function getTotalAllocated(ps) {
+    if (!ps) return 0;
+    if (!ps.allowDuplicates) return ps.selectedIds.length;
+    let sum = 0;
+    for (const v of ps.allocMap.values()) sum += v;
+    return sum;
   }
 
   function renderPickerHud() {
@@ -1007,12 +1056,16 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
       pickerRoot.innerHTML = "";
       return;
     }
-    const { spell, castLevel: lvl, maxTargets, selectedIds } = pickingState;
-    const count = selectedIds.length;
+    const { spell, castLevel: lvl, maxTargets, allowDuplicates, unitLabel } = pickingState;
+    const count = getTotalAllocated(pickingState);
     pickerRoot.classList.remove("hidden");
+    const lvlTag = Number(spell.level ?? spell.mechanics?.baseLevel ?? 1) === 0 ? "Cantrip" : `L${lvl}`;
+    const labelText = allowDuplicates
+      ? `Allocate <strong class="mono">${count} / ${maxTargets}</strong> ${escapeHtmlSafe(unitLabel)}(s) for <strong>${escapeHtmlSafe(spell.name)}</strong> (${lvlTag}) - Click to stack, Shift/Right-click to remove`
+      : `Pick Targets for <strong>${escapeHtmlSafe(spell.name)}</strong> (${lvlTag}): <strong class="mono">${count} / ${maxTargets}</strong>`;
     pickerRoot.innerHTML = `
       <div class="sf-target-picker-hud">
-        <span class="sf-tp-label">Pick Targets for <strong>${escapeHtmlSafe(spell.name)}</strong> (L${lvl}): <strong class="mono">${count} / ${maxTargets}</strong></span>
+        <span class="sf-tp-label">${labelText}</span>
         <button id="sb-tp-confirm" class="btn btn-primary btn-xs" type="button" ${count < 1 ? "disabled" : ""}>Confirm Cast</button>
         <button id="sb-tp-clear" class="btn btn-secondary btn-xs" type="button" ${count < 1 ? "disabled" : ""}>Clear</button>
         <button id="sb-tp-cancel" class="btn btn-ghost btn-xs" type="button">Cancel</button>
@@ -1022,6 +1075,7 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
     pickerRoot.querySelector("#sb-tp-clear")?.addEventListener("click", () => {
       if (!pickingState) return;
       pickingState.selectedIds = [];
+      pickingState.allocMap?.clear();
       renderPickerHud();
     });
     pickerRoot.querySelector("#sb-tp-cancel")?.addEventListener("click", () => cancelMultiTargetPicking(false));
@@ -1036,18 +1090,37 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
   }
 
   function confirmMultiTargetPicking() {
-    if (!pickingState || pickingState.selectedIds.length === 0) return;
+    if (!pickingState) return;
+    const total = getTotalAllocated(pickingState);
+    if (total === 0) return;
     const ps = pickingState;
-    const selectedTokens = ps.selectedIds
-      .map((id) => getToken(id))
-      .filter(Boolean)
-      .map((t) => ({ ...t }));
+    const allocations = [];
+    const selectedTokens = [];
+    if (ps.allowDuplicates) {
+      for (const [id, count] of ps.allocMap.entries()) {
+        if (count <= 0) continue;
+        const tk = getToken(id);
+        if (!tk) continue;
+        const clone = { ...tk };
+        allocations.push({ tokenId: id, count, token: clone });
+        selectedTokens.push(clone);
+      }
+    } else {
+      for (const id of ps.selectedIds) {
+        const tk = getToken(id);
+        if (!tk) continue;
+        const clone = { ...tk };
+        allocations.push({ tokenId: id, count: 1, token: clone });
+        selectedTokens.push(clone);
+      }
+    }
     pickingState = null;
     canvas.style.cursor = "default";
     renderPickerHud();
     ps.onConfirm?.({
       spell: ps.spell,
       targets: selectedTokens,
+      allocations,
       castLevel: ps.castLevel
     });
   }
@@ -1067,7 +1140,9 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
   function isTokenInPickRange(tk) {
     if (!pickingState || pickingState.rangePx <= 0) return true;
     const caster = getCaster();
-    if (tk.id === caster.id) return false;
+    if (tk.id === caster.id) {
+      return pickingState.targetFilter === "ally" || pickingState.targetFilter === "self";
+    }
     return Math.hypot(tk.x - caster.x, tk.y - caster.y) <= pickingState.rangePx + TOKEN_RADIUS;
   }
 
@@ -1108,23 +1183,26 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
       }
     }
 
-    // Highlight valid/hover/out-of-range/selected tokens
+    // Highlight valid/hover/out-of-range/filtered/selected tokens
     for (const tk of getVisibleTokens()) {
-      if (tk.id === caster.id) continue;
+      const validFilter = isTokenValidForFilter(tk, ps.targetFilter, caster);
+      if (tk.id === caster.id && !validFilter) continue;
       const selIdx = ps.selectedIds.indexOf(tk.id);
       const inRange = isTokenInPickRange(tk);
 
-      if (!inRange) {
+      if (!validFilter || !inRange) {
         ctx.save();
         ctx.beginPath();
         ctx.arc(tk.x, tk.y, TOKEN_RADIUS + 2, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(6, 10, 16, 0.58)";
+        ctx.fillStyle = "rgba(6, 10, 16, 0.62)";
         ctx.fill();
-        ctx.font = 'bold 8.5px ui-monospace, Consolas, monospace';
-        ctx.fillStyle = "#94a3b8";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("OUT", tk.x, tk.y - TOKEN_RADIUS - 10);
+        if (!inRange && validFilter) {
+          ctx.font = 'bold 8.5px ui-monospace, Consolas, monospace';
+          ctx.fillStyle = "#94a3b8";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("OUT", tk.x, tk.y - TOKEN_RADIUS - 10);
+        }
         ctx.restore();
         continue;
       }
@@ -1159,21 +1237,23 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
         ctx.stroke();
         ctx.restore();
 
-        // Bold numbered circular badge (1, 2, 3...)
+        // Bold numbered badge (1, 2, 3...) OR stacked charge badge (x1, x2, x3...)
         const bx = tk.x + TOKEN_RADIUS - 2;
         const by = tk.y - TOKEN_RADIUS + 2;
+        const badgeCount = ps.allowDuplicates ? (ps.allocMap?.get(tk.id) || 1) : (selIdx + 1);
+        const badgeLabel = ps.allowDuplicates ? `x${badgeCount}` : String(badgeCount);
         ctx.beginPath();
-        ctx.arc(bx, by, 10, 0, Math.PI * 2);
+        ctx.arc(bx, by, ps.allowDuplicates ? 12 : 10, 0, Math.PI * 2);
         ctx.fillStyle = pickColor;
         ctx.fill();
         ctx.lineWidth = 2;
         ctx.strokeStyle = "#141413";
         ctx.stroke();
         ctx.fillStyle = "#141413";
-        ctx.font = 'bold 11px ui-monospace, Consolas, monospace';
+        ctx.font = 'bold 10.5px ui-monospace, Consolas, monospace';
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(String(selIdx + 1), bx, by + 0.5);
+        ctx.fillText(badgeLabel, bx, by + 0.5);
       }
     }
 
@@ -1349,19 +1429,65 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
     }
 
     if (pickingState) {
+      const caster = getCaster();
+      const vis = getVisibleTokens();
       if (e.button === 2) {
+        // Right-clicking an allocated token in multi-hit mode decrements -1; empty canvas cancels!
+        if (pickingState.allowDuplicates) {
+          for (let i = vis.length - 1; i >= 0; i--) {
+            const tk = vis[i];
+            if (Math.hypot(p.x - tk.x, p.y - tk.y) <= TOKEN_RADIUS + 8) {
+              const cur = pickingState.allocMap.get(tk.id) || 0;
+              if (cur > 0) {
+                if (cur <= 1) {
+                  pickingState.allocMap.delete(tk.id);
+                  pickingState.selectedIds = pickingState.selectedIds.filter((id) => id !== tk.id);
+                } else {
+                  pickingState.allocMap.set(tk.id, cur - 1);
+                }
+                renderPickerHud();
+                return;
+              }
+            }
+          }
+        }
         cancelMultiTargetPicking(false);
         return;
       }
       if (e.button === 0) {
-        const caster = getCaster();
-        const vis = getVisibleTokens();
         for (let i = vis.length - 1; i >= 0; i--) {
           const tk = vis[i];
-          if (tk.id === caster.id) continue;
+          const validFilter = isTokenValidForFilter(tk, pickingState.targetFilter, caster);
+          if (!validFilter) continue;
           if (Math.hypot(p.x - tk.x, p.y - tk.y) <= TOKEN_RADIUS + 8) {
             if (!isTokenInPickRange(tk)) {
               setHud(`${tk.name} is out of range (${pickingState.rangeFt} ft)`, "bad");
+              return;
+            }
+            if (pickingState.allowDuplicates) {
+              const cur = pickingState.allocMap.get(tk.id) || 0;
+              if (e.shiftKey) {
+                if (cur > 0) {
+                  if (cur <= 1) {
+                    pickingState.allocMap.delete(tk.id);
+                    pickingState.selectedIds = pickingState.selectedIds.filter((id) => id !== tk.id);
+                  } else {
+                    pickingState.allocMap.set(tk.id, cur - 1);
+                  }
+                }
+              } else {
+                const used = getTotalAllocated(pickingState);
+                if (used >= pickingState.maxTargets) {
+                  setHud(`Max ${pickingState.maxTargets} ${pickingState.unitLabel}(s) allocated. Confirm or Shift/Right-click to remove.`, "warn");
+                  return;
+                }
+                pickingState.allocMap.set(tk.id, cur + 1);
+                if (!pickingState.selectedIds.includes(tk.id)) {
+                  pickingState.selectedIds.push(tk.id);
+                }
+              }
+              renderPickerHud();
+              setHud(`Allocated ${getTotalAllocated(pickingState)} / ${pickingState.maxTargets} ${pickingState.unitLabel}(s) for ${pickingState.spell.name}`, "warn");
               return;
             }
             const existingIdx = pickingState.selectedIds.indexOf(tk.id);
@@ -1475,7 +1601,7 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
       const vis = getVisibleTokens();
       for (let i = vis.length - 1; i >= 0; i--) {
         const tk = vis[i];
-        if (tk.id === caster.id) continue;
+        if (!isTokenValidForFilter(tk, pickingState.targetFilter, caster)) continue;
         if (Math.hypot(p.x - tk.x, p.y - tk.y) <= TOKEN_RADIUS + 8) {
           found = tk.id;
           break;
@@ -1763,10 +1889,30 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
     if (tk.concentratingSpellName) badges.push({ label: "CONC", bg: "#4a2c0a", fg: "#fde68a", border: "#f59e0b" });
     if ((tk.acBonus || 0) > 0) badges.push({ label: `+${tk.acBonus} AC`, bg: "#0c3548", fg: "#bae6fd", border: "#38bdf8" });
     if (tk.role === "ally") badges.push({ label: "ALLY", bg: "#142f3f", fg: "#bae6fd", border: "#38bdf8" });
-    if (tk.tethered) badges.push({ label: "TETHERED", bg: "#0a3326", fg: "#6ee7b7", border: "#10b981" });
-    if (tk.shielded) badges.push({ label: "SHIELDED", bg: "#0c3849", fg: "#7dd3fc", border: "#22d3ee" });
+    const statusPalette = {
+      paralyzed: { label: "PARALYZED", bg: "#4a1942", fg: "#f5d0fe", border: "#e879f9" },
+      restrained: { label: "RESTRAINED", bg: "#3f2e16", fg: "#fde68a", border: "#d97706" },
+      blessed: { label: "BLESSED", bg: "#42330c", fg: "#fef08a", border: "#facc15" },
+      hasted: { label: "HASTED", bg: "#0f3d3e", fg: "#99f6e4", border: "#2dd4bf" },
+      guided: { label: "GUIDED", bg: "#4a3908", fg: "#fef08a", border: "#eab308" },
+      disadvantage: { label: "DISADV", bg: "#4c1d45", fg: "#f5d0fe", border: "#e879f9" },
+      tethered: { label: "TETHERED", bg: "#0a3326", fg: "#6ee7b7", border: "#10b981" },
+      shielded: { label: "SHIELDED", bg: "#0c3849", fg: "#7dd3fc", border: "#22d3ee" }
+    };
+    const seenIds = new Set();
+    if (Array.isArray(tk.statuses)) {
+      for (const st of tk.statuses) {
+        const sid = String(st?.id || "").toLowerCase();
+        if (!sid || seenIds.has(sid)) continue;
+        seenIds.add(sid);
+        const pal = statusPalette[sid] || { label: String(st.label || sid).toUpperCase().slice(0, 11), bg: "#262624", fg: "#faf9f5", border: "#a8a29e" };
+        badges.push({ ...pal });
+      }
+    }
+    if (tk.tethered && !seenIds.has("tethered")) badges.push(statusPalette.tethered);
+    if (tk.shielded && !seenIds.has("shielded")) badges.push(statusPalette.shielded);
     if (tk.losBlocked) badges.push({ label: "NO LOS", bg: "#57250e", fg: "#fed7aa", border: "#ff6b2b" });
-    if (tk.disadvantaged) badges.push({ label: "DISADV", bg: "#4c1d45", fg: "#f5d0fe", border: "#e879f9" });
+    if (tk.disadvantaged && !seenIds.has("disadvantage")) badges.push(statusPalette.disadvantage);
 
     if (badges.length) {
       let cy = tk.y - TOKEN_RADIUS - 13;
@@ -1866,8 +2012,69 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
       tk.tethered = false;
       tk.shielded = false;
       tk.losBlocked = false;
+      tk.disadvantaged = false;
+      tk.statuses = [];
     }
     losStateMap.clear();
+  }
+
+  function syncLegacyStatusMirrors(tk) {
+    const list = Array.isArray(tk.statuses) ? tk.statuses : [];
+    const ids = new Set(list.map((s) => String(s?.id || "").toLowerCase()));
+    tk.tethered = ids.has("tethered");
+    tk.shielded = ids.has("shielded");
+    tk.disadvantaged = ids.has("disadvantage");
+  }
+
+  function addTokenStatus(tokenId, statusObj) {
+    const tk = getToken(tokenId);
+    if (!tk || !statusObj?.id) return null;
+    if (!Array.isArray(tk.statuses)) tk.statuses = [];
+    const sid = String(statusObj.id).toLowerCase();
+    // Replace existing status from same spell/id so duplicates never stack
+    tk.statuses = tk.statuses.filter(
+      (s) => !(String(s.id).toLowerCase() === sid && (!statusObj.spellId || s.spellId === statusObj.spellId))
+    );
+    tk.statuses.push({ ...statusObj, id: sid });
+    syncLegacyStatusMirrors(tk);
+    return { ...tk };
+  }
+
+  function removeTokenStatus(tokenId, predicate) {
+    const tk = getToken(tokenId);
+    if (!tk || !Array.isArray(tk.statuses)) return [];
+    const removed = [];
+    const kept = [];
+    for (const st of tk.statuses) {
+      const match = typeof predicate === "function"
+        ? predicate(st)
+        : String(st.id).toLowerCase() === String(predicate || "").toLowerCase();
+      if (match) removed.push(st);
+      else kept.push(st);
+    }
+    tk.statuses = kept;
+    syncLegacyStatusMirrors(tk);
+    return removed;
+  }
+
+  function getTokenStatuses(tokenId) {
+    const tk = getToken(tokenId);
+    return tk && Array.isArray(tk.statuses) ? tk.statuses.map((s) => ({ ...s })) : [];
+  }
+
+  function hasTokenStatus(tokenId, statusId) {
+    const tk = getToken(tokenId);
+    if (!tk) return false;
+    const sid = String(statusId || "").toLowerCase();
+    if (sid === "disadvantage" && tk.disadvantaged) return true;
+    if (sid === "tethered" && tk.tethered) return true;
+    if (sid === "shielded" && tk.shielded) return true;
+    return Array.isArray(tk.statuses) && tk.statuses.some((s) => String(s.id).toLowerCase() === sid);
+  }
+
+  function stopEffectTag(tag) {
+    if (!tag) return 0;
+    return engine.stopByTag(tag);
   }
 
   function resetEncounter() {
@@ -1957,6 +2164,11 @@ export function createBattlemapSandbox(container, callbacks, options = {}) {
     clearTokenConcentration,
     setTokenAcBonus,
     setTokenDisadvantage,
+    addTokenStatus,
+    removeTokenStatus,
+    getTokenStatuses,
+    hasTokenStatus,
+    stopEffectTag,
     setSelectedActor: (id) => {
       if (getToken(id)) selectedActorId = id;
     },

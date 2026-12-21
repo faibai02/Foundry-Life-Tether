@@ -37,6 +37,16 @@
     "acBonus": 0,
     "autoHit": false,
     "targetFilter": "enemy",
+    "statusEffect": {
+      "enabled": true,
+      "id": "tethered",
+      "label": "Tethered",
+      "foundryStatusId": "",
+      "applyOn": "fail",
+      "repeatSaveEndOfTurn": false,
+      "repeatSaveAbility": "wis",
+      "persistVisualUntilBreak": true
+    },
     "overlayColors": {
       "losBlockedColor": "#ff6b2b",
       "rangeRingColor": "#39ff88",

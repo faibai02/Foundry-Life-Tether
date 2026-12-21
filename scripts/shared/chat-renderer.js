@@ -340,7 +340,7 @@ function getTargetStatusInfo(target, isGM) {
   const detail = typeof target?.saveRollDetail === "string" ? target.saveRollDetail.trim() : "";
 
   if (prot === "sculpt") {
-    return { label: "Sculpted (0)", pillClass: "sf-pill-sculpt", showDmDetail: false };
+    return { label: "SCULPTED (0 dmg)", pillClass: "sf-pill-sculpt", showDmDetail: false };
   }
   if (prot === "careful") {
     return { label: "Careful Save", pillClass: "sf-pill-careful", showDmDetail: false };
@@ -379,8 +379,15 @@ export function renderResolutionCardHtml(resolution, options = {}) {
   const allowPlayerRollAll = Boolean(opts.allowPlayerRollAll);
   const assetBasePath = opts.assetBasePath ?? "modules/life-tether-spell/assets/textures/";
   const isHealing = Boolean(res.isHealing);
+  const isSaveOnly = Boolean(res.isSaveOnly) && !isHealing;
+  const isAutoHit = Boolean(res.isAutoHit);
+  const isMultiHit = Boolean(res.isMultiHit);
+  const unitLabel = String(res.unitLabel || "hit").trim();
+  const statusLabel = String(res.statusLabel || res.statusId || "Affected").trim();
+  const repeatSaveEndOfTurn = Boolean(res.repeatSaveEndOfTurn);
+  const repeatSaveAbility = String(res.repeatSaveAbility || res.saveAbility || "wis").trim().toLowerCase();
 
-  const accentColor = sanitizeColor(res.accentColor, isHealing ? "#22c55e" : "#ff6a1a");
+  const accentColor = sanitizeColor(res.accentColor, isHealing ? "#22c55e" : isSaveOnly ? "#7e22ce" : "#ff6a1a");
   const spellId = escapeAttr(res.spellId || "");
   const spellName = escapeHtml(res.spellName || res.spellId || "Spell");
   const casterId = escapeAttr(res.casterId || "");
@@ -432,23 +439,81 @@ export function renderResolutionCardHtml(resolution, options = {}) {
             pillClass: t?.applied ? "sf-pill-applied" : "sf-heal-pill",
             showDmDetail: false
           }
-        : getTargetStatusInfo(t, isGM);
+        : isSaveOnly
+          ? (() => {
+              const out = String(t?.saveOutcome || "pending").toLowerCase();
+              const isBroken = Boolean(t?.broken);
+              if (isBroken) return { label: "FREED", pillClass: "sf-pill-freed", showDmDetail: false };
+              if (out === "saved" || out === "auto-saved") {
+                return { label: "RESISTED", pillClass: "sf-pill-resisted", showDmDetail: isGM && Number.isFinite(Number(t?.saveRollTotal)) && !isAlly };
+              }
+              if (out === "failed") {
+                return { label: statusLabel.toUpperCase(), pillClass: "sf-pill-status", showDmDetail: isGM && Number.isFinite(Number(t?.saveRollTotal)) && !isAlly };
+              }
+              return { label: "Pending", pillClass: "sf-pill-pending", showDmDetail: false };
+            })()
+          : getTargetStatusInfo(t, isGM);
       const dmDetailBadge = showDmBadges && status.showDmDetail
         ? '<span class="sf-dm-badge">DM</span>'
         : "";
-      const disadvBadge = applyDisadvOnFail && String(t?.saveOutcome || "").toLowerCase() === "failed"
+      const disadvBadge = !isSaveOnly && applyDisadvOnFail && String(t?.saveOutcome || "").toLowerCase() === "failed"
         ? '<span class="sf-pill sf-pill-disadv">DISADV</span>'
         : "";
-      const calcDmg = Number.isFinite(Number(t?.calculatedDamage)) ? Number(t.calculatedDamage) : rollTotal;
-      const applied = Boolean(t?.applied);
-      const appliedDmg = Number.isFinite(Number(t?.appliedDamage)) ? Number(t.appliedDamage) : calcDmg;
+      const hitCount = Number.isFinite(Number(t?.hitCount)) ? Math.max(0, Math.round(Number(t.hitCount))) : 0;
+      const hitPillHtml = isMultiHit && hitCount >= 1
+        ? `<span class="sf-pill sf-pill-hits">x${hitCount} ${escapeHtml(unitLabel)}</span>`
+        : "";
+      const hitSummaryText = typeof t?.hitRollsSummary === "string" && t.hitRollsSummary.trim()
+        ? t.hitRollsSummary.trim()
+        : typeof t?.hitBreakdown === "string" && t.hitBreakdown.trim()
+          ? t.hitBreakdown.trim()
+          : "";
+      const hitSummaryHtml = isMultiHit && hitSummaryText
+        ? `<div class="sf-hit-summary">${escapeHtml(hitSummaryText)}</div>`
+        : "";
+      const attackHitsHtml = Array.isArray(t?.attackHits) && t.attackHits.length > 0
+        ? `<div class="sf-hit-chips">` +
+            t.attackHits
+              .map((h, hIdx) => {
+                const labelBase = `${unitLabel.charAt(0).toUpperCase()}${unitLabel.slice(1)} ${hIdx + 1}`;
+                const chipCrit = Boolean(h?.crit);
+                const chipHit = Boolean(h?.hit || chipCrit);
+                const chipClass = chipCrit
+                  ? "sf-hit-chip sf-hit-chip-crit"
+                  : chipHit
+                    ? "sf-hit-chip sf-hit-chip-hit"
+                    : "sf-hit-chip sf-hit-chip-miss";
+                const dmgNum = Number.isFinite(Number(h?.damage)) ? Number(h.damage) : 0;
+                const chipText = chipCrit
+                  ? `${labelBase}: CRIT ${dmgNum}`
+                  : chipHit
+                    ? `${labelBase}: HIT ${dmgNum}`
+                    : `${labelBase}: MISS`;
+                return `<span class="${chipClass}">${escapeHtml(chipText)}</span>`;
+              })
+              .join("") +
+          `</div>`
+        : "";
       const outcome = String(t?.saveOutcome || "pending").toLowerCase();
       const prot = String(t?.protection || "none").toLowerCase();
+      const isSculpted = prot === "sculpt";
+      const isBroken = Boolean(t?.broken);
+      const calcDmg = isSculpted
+        ? 0
+        : Number.isFinite(Number(t?.calculatedDamage))
+          ? Number(t.calculatedDamage)
+          : rollTotal;
+      const applied = Boolean(t?.applied);
+      const appliedDmg = isSculpted
+        ? 0
+        : Number.isFinite(Number(t?.appliedDamage))
+          ? Number(t.appliedDamage)
+          : calcDmg;
       const canRollSave =
         !isHealing && Boolean(saveAbility) && outcome === "pending" && prot !== "sculpt" && prot !== "careful";
 
       if (canRollSave) hasPendingSaves = true;
-      if (!applied) hasUnapplied = true;
+      if (!applied && !isSculpted && !isSaveOnly) hasUnapplied = true;
 
       const gmDisabledAttr = !isGM ? ' disabled="disabled" title="GM only action"' : "";
       const gmDisabledClass = !isGM ? " sf-btn-disabled" : "";
@@ -474,7 +539,34 @@ export function renderResolutionCardHtml(resolution, options = {}) {
         : "";
 
       let applyButtonsHtml = "";
-      if (applied) {
+      if (isSaveOnly) {
+        if (isBroken) {
+          applyButtonsHtml = `<span class="sf-pill sf-pill-freed">FREED</span>`;
+        } else if (outcome === "failed") {
+          const breakBtnHtml = repeatSaveEndOfTurn
+            ? `<button type="button" class="sf-chat-btn sf-btn-primary sf-res-btn${saveDisabledClass}"` +
+              ` data-sf-action="rollBreakSave"` +
+              ` data-sf-spell-id="${spellId}"` +
+              ` data-sf-caster-id="${casterId}"` +
+              ` data-sf-target-id="${tokenId}"` +
+              ` data-sf-ability="${escapeAttr(repeatSaveAbility)}"` +
+              ` data-sf-dc="${escapeAttr(saveDc ?? 15)}"` +
+              ` data-sf-gm-only="${saveGmAttr}"${saveDisabledAttr}>Roll Break Save</button>`
+            : "";
+          const removeBtnHtml =
+            `<button type="button" class="sf-chat-btn sf-btn-neutral sf-res-btn${gmDisabledClass}"` +
+            ` data-sf-action="removeTargetStatus"` +
+            ` data-sf-spell-id="${spellId}"` +
+            ` data-sf-caster-id="${casterId}"` +
+            ` data-sf-target-id="${tokenId}"` +
+            ` data-sf-gm-only="true"${gmDisabledAttr}>Remove</button>`;
+          applyButtonsHtml = breakBtnHtml + removeBtnHtml;
+        } else if (outcome === "saved" || outcome === "auto-saved") {
+          applyButtonsHtml = "";
+        }
+      } else if (isSculpted) {
+        applyButtonsHtml = `<span class="sf-pill sf-pill-sculpt">SCULPTED (0 dmg)</span>`;
+      } else if (applied) {
         applyButtonsHtml = isHealing
           ? `<span class="sf-pill sf-pill-applied">Healed (+${appliedDmg})</span>`
           : `<span class="sf-pill sf-pill-applied">Applied (${appliedDmg})</span>`;
@@ -509,20 +601,30 @@ export function renderResolutionCardHtml(resolution, options = {}) {
             ` data-sf-damage-type="${damageTypeAttr}" data-sf-gm-only="true"${applyDisabledAttr}>Skip</button>`;
       }
 
+      const dmgSpanHtml = isSaveOnly
+        ? (isGM && Number.isFinite(Number(t?.saveRollTotal)) && (outcome === "saved" || outcome === "failed")
+            ? `<span class="sf-res-dmg">${escapeHtml(String(t.saveRollTotal))}${t?.saveRollDetail ? ` (${escapeHtml(t.saveRollDetail)})` : ""}</span>`
+            : "")
+        : `<span class="sf-res-dmg">${isHealing ? `+${calcDmg}` : calcDmg} ${safeDamageType}</span>`;
+
+      const rowActionsHtml = saveBtnHtml || applyButtonsHtml
+        ? `<div class="sf-res-row-actions sf-res-actions">${saveBtnHtml}${applyButtonsHtml}</div>`
+        : "";
+
       return (
-        `<div class="sf-res-row${applied ? " is-applied" : ""}" data-sf-target-row="${tokenId}">` +
+        `<div class="sf-res-row${applied && !isSculpted ? " is-applied" : ""}" data-sf-target-row="${tokenId}">` +
           `<div class="sf-res-row-top">` +
             `<span class="sf-res-name">${name}</span>` +
             rolePill +
+            hitPillHtml +
             `<span class="sf-pill ${status.pillClass}">${escapeHtml(status.label)}</span>` +
             disadvBadge +
             dmDetailBadge +
-            `<span class="sf-res-dmg">${isHealing ? `+${calcDmg}` : calcDmg} ${safeDamageType}</span>` +
+            dmgSpanHtml +
           `</div>` +
-          `<div class="sf-res-row-actions sf-res-actions">` +
-            saveBtnHtml +
-            applyButtonsHtml +
-          `</div>` +
+          hitSummaryHtml +
+          attackHitsHtml +
+          rowActionsHtml +
         `</div>`
       );
     })
@@ -537,7 +639,32 @@ export function renderResolutionCardHtml(resolution, options = {}) {
   const applyAllDisabled = !hasUnapplied || !isGM;
   const applyAllTitle = !isGM ? ' title="GM only action"' : "";
 
-  const healHeaderPill = isHealing ? '<span class="sf-pill sf-heal-pill">HEAL</span>' : "";
+  const healHeaderPill = isHealing
+    ? '<span class="sf-pill sf-heal-pill">HEAL</span>'
+    : isAutoHit
+      ? '<span class="sf-pill sf-pill-saved">AUTO-HIT</span>'
+      : "";
+  const bannerHtml = isSaveOnly
+    ? `<div class="sf-roll-banner sf-save-only-banner">` +
+        `<div class="sf-roll-main">` +
+          `<span class="sf-roll-total">DC ${escapeHtml(saveDc ?? 14)}</span>` +
+          `<span class="sf-roll-type">${escapeHtml(saveAbility || "WIS")} SAVE</span>` +
+        `</div>` +
+        `<div class="sf-roll-detail">` +
+          `<div class="sf-roll-formula">On Fail: ${escapeHtml(statusLabel)}</div>` +
+          `<div class="sf-roll-breakdown">${repeatSaveEndOfTurn ? `Repeat ${escapeHtml(repeatSaveAbility.toUpperCase())} save at end of turn` : "Save to resist effect"}</div>` +
+        `</div>` +
+      `</div>`
+    : `<div class="sf-roll-banner">` +
+        `<div class="sf-roll-main">` +
+          `<span class="sf-roll-total">${isHealing ? `+${rollTotal}` : rollTotal}</span>` +
+          `<span class="sf-roll-type">${safeDamageType || (isHealing ? "healing" : "damage")}</span>` +
+        `</div>` +
+        `<div class="sf-roll-detail">` +
+          `<div class="sf-roll-formula">${rollFormula}</div>` +
+          (rollBreakdown ? `<div class="sf-roll-breakdown">${rollBreakdown}</div>` : "") +
+        `</div>` +
+      `</div>`;
   const rollAllBtnHtml = isHealing
     ? ""
     : `<button type="button" class="sf-chat-btn sf-btn-primary${rollAllDisabled ? " sf-btn-disabled" : ""}"` +
@@ -545,9 +672,19 @@ export function renderResolutionCardHtml(resolution, options = {}) {
         ` data-sf-damage="${escapeAttr(rollTotal)}" data-sf-damage-type="${damageTypeAttr}"` +
         ` data-sf-gm-only="${allowPlayerRollAll ? "false" : "true"}"` +
         `${rollAllDisabled ? ' disabled="disabled"' : ""}${rollAllTitle}>Roll All Saves</button>`;
+  const applyAllBtnHtml = isSaveOnly
+    ? ""
+    : `<button type="button" class="sf-chat-btn ${isHealing ? "sf-btn-success" : "sf-btn-danger"}${applyAllDisabled ? " sf-btn-disabled" : ""}"` +
+        ` data-sf-action="applyAllDamage" data-sf-spell-id="${spellId}" data-sf-caster-id="${casterId}"` +
+        ` data-sf-damage="${escapeAttr(rollTotal)}" data-sf-damage-type="${damageTypeAttr}"` +
+        ` data-sf-gm-only="true"${applyAllDisabled ? ' disabled="disabled"' : ""}${applyAllTitle}>${isHealing ? "Apply All Healing" : "Apply All Damage"}</button>`;
+
+  const footerHtml = rollAllBtnHtml || applyAllBtnHtml
+    ? `<div class="sf-card-buttons sf-res-footer sf-res-actions">${rollAllBtnHtml}${applyAllBtnHtml}</div>`
+    : "";
 
   return (
-    `<div class="dnd5e chat-card spell-forge-card sf-resolution-card${isHealing ? " sf-healing-card" : ""}" style="--sf-accent: ${accentColor}; border-left-color: ${accentColor};">` +
+    `<div class="dnd5e chat-card spell-forge-card sf-resolution-card${isHealing ? " sf-healing-card" : ""}${isSaveOnly ? " sf-save-only-card" : ""}" style="--sf-accent: ${accentColor}; border-left-color: ${accentColor};">` +
       `<header class="sf-card-header">` +
         iconHtml +
         `<div class="sf-res-header-text">` +
@@ -557,24 +694,88 @@ export function renderResolutionCardHtml(resolution, options = {}) {
         healHeaderPill +
       `</header>` +
       phraseHtml +
-      `<div class="sf-roll-banner">` +
-        `<div class="sf-roll-main">` +
-          `<span class="sf-roll-total">${isHealing ? `+${rollTotal}` : rollTotal}</span>` +
-          `<span class="sf-roll-type">${safeDamageType || (isHealing ? "healing" : "damage")}</span>` +
-        `</div>` +
-        `<div class="sf-roll-detail">` +
-          `<div class="sf-roll-formula">${rollFormula}</div>` +
-          (rollBreakdown ? `<div class="sf-roll-breakdown">${rollBreakdown}</div>` : "") +
-        `</div>` +
-      `</div>` +
+      bannerHtml +
       `<div class="sf-res-list">${rowsHtml}${emptyTargetsHtml}</div>` +
-      `<div class="sf-card-buttons sf-res-footer sf-res-actions">` +
-        rollAllBtnHtml +
-        `<button type="button" class="sf-chat-btn ${isHealing ? "sf-btn-success" : "sf-btn-danger"}${applyAllDisabled ? " sf-btn-disabled" : ""}"` +
-          ` data-sf-action="applyAllDamage" data-sf-spell-id="${spellId}" data-sf-caster-id="${casterId}"` +
-          ` data-sf-damage="${escapeAttr(rollTotal)}" data-sf-damage-type="${damageTypeAttr}"` +
-          ` data-sf-gm-only="true"${applyAllDisabled ? ' disabled="disabled"' : ""}${applyAllTitle}>${isHealing ? "Apply All Healing" : "Apply All Damage"}</button>` +
-      `</div>` +
+      footerHtml +
+    `</div>`
+  );
+}
+
+export function renderBreakSaveCardHtml({
+  targetId = "",
+  targetName = "Target",
+  spellId = "",
+  spellName = "Spell",
+  statusLabel = "Condition",
+  ability = "wis",
+  dc = 15,
+  status = "pending",
+  rollTotal = null,
+  rollDetail = "",
+  isAlly = false,
+  viewRole = "gm",
+  isGM = true
+} = {}) {
+  const role = resolveViewRole({ viewRole, isGM });
+  const gmAllowed = role === "gm";
+  const normStatus = String(status || "pending").toLowerCase();
+  const safeTarget = escapeHtml(targetName || "Target");
+  const safeSpell = escapeHtml(spellName || "Spell");
+  const safeLabel = escapeHtml(statusLabel || "Condition");
+  const abilUpper = String(ability || "wis").trim().toUpperCase();
+  const abilLower = abilUpper.toLowerCase();
+  const safeDc = Math.max(1, Math.round(Number(dc) || 15));
+
+  const accent = normStatus === "freed" ? "#1f5c3e" : normStatus === "failed" ? "#7e22ce" : "#8f5c14";
+  const pillHtml =
+    normStatus === "freed"
+      ? '<span class="sf-pill sf-pill-freed">FREED</span>'
+      : normStatus === "failed"
+        ? `<span class="sf-pill sf-pill-status">STILL ${escapeHtml(String(statusLabel || "BOUND").toUpperCase())}</span>`
+        : `<span class="sf-pill sf-pill-status">DC ${safeDc} ${escapeHtml(abilUpper)}</span>`;
+
+  let bodyHtml = "";
+  if (normStatus === "freed") {
+    const rollInfo = Number.isFinite(Number(rollTotal))
+      ? ` (${escapeHtml(String(rollTotal))}${gmAllowed && rollDetail ? ` = ${escapeHtml(rollDetail)}` : ""})`
+      : "";
+    bodyHtml = `<p class="sf-card-line"><strong>${safeTarget}</strong> breaks free from <em>${safeSpell}</em> (${safeLabel})${rollInfo}.</p>`;
+  } else if (normStatus === "failed") {
+    const rollInfo = Number.isFinite(Number(rollTotal))
+      ? ` (${escapeHtml(String(rollTotal))}${gmAllowed && rollDetail ? ` = ${escapeHtml(rollDetail)}` : ""})`
+      : "";
+    bodyHtml = `<p class="sf-card-line"><strong>${safeTarget}</strong> remains <strong>${safeLabel}</strong> under <em>${safeSpell}</em>${rollInfo}.</p>`;
+  } else {
+    bodyHtml =
+      `<p class="sf-card-line">End-of-turn repeat save for <strong>${safeTarget}</strong> (<em>${safeSpell}</em>: ${safeLabel}).</p>` +
+      `<p class="sf-card-line">Roll a <strong>DC ${safeDc} ${escapeHtml(abilUpper)}</strong> saving throw to end the effect.</p>`;
+  }
+
+  const saveBlocked = !gmAllowed && !isAlly;
+  const gmAttr = isAlly ? "false" : "true";
+  const disabledAttr = saveBlocked ? ' disabled="disabled" title="DM rolls enemy saves"' : "";
+  const disabledClass = saveBlocked ? " sf-btn-disabled" : "";
+  const footerHtml =
+    normStatus === "pending"
+      ? `<div class="sf-card-buttons sf-res-actions">` +
+          `<button type="button" class="sf-chat-btn sf-btn-primary${disabledClass}"` +
+          ` data-sf-action="rollBreakSave"` +
+          ` data-sf-target-id="${escapeAttr(targetId)}"` +
+          ` data-sf-spell-id="${escapeAttr(spellId)}"` +
+          ` data-sf-ability="${escapeAttr(abilLower)}"` +
+          ` data-sf-dc="${escapeAttr(safeDc)}"` +
+          ` data-sf-gm-only="${gmAttr}"${disabledAttr}>Roll ${escapeHtml(abilUpper)} Save</button>` +
+        `</div>`
+      : "";
+
+  return (
+    `<div class="dnd5e chat-card spell-forge-card sf-break-save-card" style="--sf-accent: ${accent}; border-left-color: ${accent};">` +
+      `<header class="sf-card-header">` +
+        `<h3 class="sf-card-title">Break Save: ${safeLabel}</h3>` +
+        pillHtml +
+      `</header>` +
+      `<div class="sf-card-body">${bodyHtml}</div>` +
+      footerHtml +
     `</div>`
   );
 }

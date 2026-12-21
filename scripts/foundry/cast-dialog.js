@@ -4,6 +4,10 @@
  */
 
 import {
+  isMultiHitSpell,
+  calculateHitCount
+} from "../shared/spell-schema.js";
+import {
   computeUpcastFormula,
   computeFriendlyFireLimit,
   detectActorProtection,
@@ -43,7 +47,9 @@ export function openCastRollDialog({
   placement = null,
   autoDetectFriendlyFire = true,
   initialPhrase = "",
-  lastPhrase = ""
+  lastPhrase = "",
+  initialAllocations = null,
+  availableTargets = []
 }) {
   if (typeof globalThis.Dialog !== "function" || !spell) {
     return Promise.resolve(null);
@@ -53,8 +59,13 @@ export function openCastRollDialog({
   const aoeCfg = mechanics.aoe ?? {};
   const diceCfg = mechanics.dice ?? {};
   const saveCfg = mechanics.save ?? {};
+  const attackCfg = mechanics.attackRoll ?? {};
   const ffCfg = mechanics.friendlyFire ?? {};
   const phrasePool = mechanics.phrasePool ?? {};
+  const multiHit = isMultiHitSpell(spell);
+  const multiHitCfg = mechanics.multiHit ?? {};
+  const unitLabel = String(multiHitCfg.unitLabel || "hit").trim() || "hit";
+  const initialRollMode = multiHitCfg.rollMode === "singleShared" ? "singleShared" : "perHit";
   const rawBaseLevel = Number(mechanics.baseLevel ?? 1);
   const isCantrip = Number.isFinite(rawBaseLevel) && rawBaseLevel === 0;
   const baseLevel = isCantrip ? 0 : Math.max(1, Number.isFinite(rawBaseLevel) ? rawBaseLevel : 1);
@@ -69,6 +80,27 @@ export function openCastRollDialog({
   const allTargets = Array.isArray(placement?.targets) ? placement.targets : [];
   const allies = Array.isArray(placement?.allies) ? placement.allies : [];
   const enemies = Array.isArray(placement?.enemies) ? placement.enemies : [];
+  const allocState = [];
+  if (multiHit) {
+    if (Array.isArray(initialAllocations) && initialAllocations.length > 0) {
+      for (const entry of initialAllocations) {
+        if (!entry?.tokenId || !(entry.count > 0)) continue;
+        const tok = entry.token ?? allTargets.find((t) => t.id === entry.tokenId) ?? availableTargets.find((t) => t.id === entry.tokenId);
+        allocState.push({
+          tokenId: entry.tokenId,
+          name: tok?.name || entry.tokenId,
+          count: Math.max(1, Number(entry.count) || 1)
+        });
+      }
+    } else {
+      const budget = Math.max(1, calculateHitCount(mechanics, initialLevel));
+      allTargets.forEach((tok, idx) => {
+        if (idx < budget) {
+          allocState.push({ tokenId: tok.id, name: tok.name, count: 1 });
+        }
+      });
+    }
+  }
 
   const detected = autoDetectFriendlyFire
     ? detectActorProtection(casterActor, spell)
@@ -123,8 +155,8 @@ export function openCastRollDialog({
         `<label class="sf-dlg-label">Friendly-Fire Protection` +
           `<select name="protectionMode" class="sf-dlg-select">` +
             `<option value="none"${initialMode === "none" ? " selected" : ""}>None</option>` +
-            (allowSculpt ? `<option value="sculpt"${initialMode === "sculpt" ? " selected" : ""}>Sculpt Spells (0 damage, auto-save)</option>` : "") +
-            (allowCareful ? `<option value="careful"${initialMode === "careful" ? " selected" : ""}>Careful Spell (auto-save)</option>` : "") +
+            (allowSculpt ? `<option value="sculpt"${initialMode === "sculpt" ? " selected" : ""}>Sculpt Spells — Allies take 0 damage (Evocation Wizard)</option>` : "") +
+            (allowCareful ? `<option value="careful"${initialMode === "careful" ? " selected" : ""}>Careful Spell — Allies auto-save for half damage (Sorcerer)</option>` : "") +
           `</select>` +
         `</label>` +
         detectedHtml +
@@ -134,7 +166,7 @@ export function openCastRollDialog({
     )
     : "";
 
-  const showSelectedTargets = !aoeCfg.enabled && allTargets.length > 0;
+  const showSelectedTargets = !multiHit && !aoeCfg.enabled && allTargets.length > 0;
   const selectedTargetsHtml = showSelectedTargets
     ? (
       `<div class="sf-dlg-section">` +
@@ -147,6 +179,31 @@ export function openCastRollDialog({
             `</label>`
           )).join("") +
         `</div>` +
+      `</div>`
+    )
+    : "";
+
+  const rollModeHtml = multiHit && !attackCfg.enabled
+    ? (
+      `<label class="sf-dlg-label">Roll Mode` +
+        `<select name="rollMode" class="sf-dlg-select">` +
+          `<option value="perHit"${initialRollMode === "perHit" ? " selected" : ""}>Per-Hit Roll</option>` +
+          `<option value="singleShared"${initialRollMode === "singleShared" ? " selected" : ""}>Single Shared (RAW 5e)</option>` +
+        `</select>` +
+      `</label>`
+    )
+    : "";
+
+  const multiHitHtml = multiHit
+    ? (
+      `<div class="sf-dlg-section sf-dlg-multihit">` +
+        `<div class="sf-dlg-allies-header">Hit Allocation <span class="sf-dlg-budget"></span></div>` +
+        `<div class="sf-dlg-alloc-list"></div>` +
+        `<div class="sf-dlg-add-row">` +
+          `<select class="sf-dlg-add-target"><option value="">+ Add Target...</option></select>` +
+          `<button type="button" class="sf-ui-btn sf-dlg-add-btn">Add</button>` +
+        `</div>` +
+        rollModeHtml +
       `</div>`
     )
     : "";
@@ -180,6 +237,7 @@ export function openCastRollDialog({
         `<input type="text" name="formula" value="${escapeHtml(initialFormula)}" />` +
       `</label>` +
       phraseHtml +
+      multiHitHtml +
       selectedTargetsHtml +
       protectionHtml +
     `</form>`
@@ -212,10 +270,16 @@ export function openCastRollDialog({
               : Array.from(root.querySelectorAll(".sf-dlg-ally-cb:checked")).map((cb) => cb.value);
 
             const targetCbs = Array.from(root.querySelectorAll(".sf-dlg-target-cb"));
-            const selectedTargetIds = targetCbs.length > 0
-              ? targetCbs.filter((cb) => cb.checked).map((cb) => cb.value)
-              : allTargets.map((t) => t.id);
+            const selectedTargetIds = multiHit
+              ? allocState.filter((a) => a.count > 0).map((a) => a.tokenId)
+              : (targetCbs.length > 0
+                ? targetCbs.filter((cb) => cb.checked).map((cb) => cb.value)
+                : allTargets.map((t) => t.id));
             const phrase = String(root.querySelector('input[name="phrase"]')?.value || "").trim();
+            const rollMode = String(root.querySelector('select[name="rollMode"]')?.value || initialRollMode);
+            const allocations = multiHit
+              ? allocState.filter((a) => a.count > 0).map((a) => ({ tokenId: a.tokenId, count: a.count }))
+              : undefined;
 
             finish({
               castLevel: chosenLevel,
@@ -224,7 +288,9 @@ export function openCastRollDialog({
               protectionMode,
               protectedIds,
               selectedTargetIds,
-              phrase
+              phrase,
+              allocations,
+              rollMode
             });
           }
         },
@@ -247,6 +313,77 @@ export function openCastRollDialog({
         const allyCbs = Array.from(root.querySelectorAll(".sf-dlg-ally-cb"));
         const phraseEl = root.querySelector('input[name="phrase"]');
         const rerollBtn = root.querySelector(".sf-dlg-reroll-phrase");
+        const allocListEl = root.querySelector(".sf-dlg-alloc-list");
+        const budgetEl = root.querySelector(".sf-dlg-budget");
+        const addSelectEl = root.querySelector(".sf-dlg-add-target");
+        const addBtnEl = root.querySelector(".sf-dlg-add-btn");
+
+        const getBudget = () => Math.max(1, calculateHitCount(mechanics, Number(levelEl?.value || initialLevel)));
+        const getUsed = () => allocState.reduce((sum, a) => sum + a.count, 0);
+
+        const renderAllocations = () => {
+          if (!multiHit || !allocListEl) return;
+          const budget = getBudget();
+          while (getUsed() > budget && allocState.length > 0) {
+            const last = allocState[allocState.length - 1];
+            last.count -= 1;
+            if (last.count <= 0) allocState.pop();
+          }
+          const used = getUsed();
+          if (budgetEl) {
+            budgetEl.textContent = `Allocated: ${used} / ${budget} ${unitLabel}(s)`;
+          }
+
+          allocListEl.innerHTML = allocState.map((entry, idx) => (
+            `<div class="sf-dlg-alloc-row" data-idx="${idx}">` +
+              `<span class="sf-dlg-alloc-name">${escapeHtml(entry.name)}</span>` +
+              `<div class="sf-stepper">` +
+                `<button type="button" class="sf-stepper-btn sf-alloc-dec" data-idx="${idx}">-</button>` +
+                `<span class="sf-stepper-val">${entry.count}</span>` +
+                `<button type="button" class="sf-stepper-btn sf-alloc-inc" data-idx="${idx}"${used >= budget ? " disabled" : ""}>+</button>` +
+              `</div>` +
+            `</div>`
+          )).join("") || `<p class="sf-dlg-muted">No targets allocated yet.</p>`;
+
+          for (const btn of allocListEl.querySelectorAll(".sf-alloc-dec")) {
+            btn.addEventListener("click", () => {
+              const i = Number(btn.dataset.idx);
+              const entry = allocState[i];
+              if (!entry) return;
+              entry.count -= 1;
+              if (entry.count <= 0) allocState.splice(i, 1);
+              renderAllocations();
+            });
+          }
+
+          for (const btn of allocListEl.querySelectorAll(".sf-alloc-inc")) {
+            btn.addEventListener("click", () => {
+              if (getUsed() >= getBudget()) return;
+              const i = Number(btn.dataset.idx);
+              const entry = allocState[i];
+              if (!entry) return;
+              entry.count += 1;
+              renderAllocations();
+            });
+          }
+
+          if (addSelectEl) {
+            const present = new Set(allocState.map((a) => a.tokenId));
+            const candidates = (availableTargets.length > 0 ? availableTargets : allTargets)
+              .filter((t) => t?.id && !present.has(t.id));
+            addSelectEl.innerHTML = `<option value="">+ Add Target...</option>` +
+              candidates.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");
+          }
+        };
+
+        addBtnEl?.addEventListener("click", () => {
+          const targetId = addSelectEl?.value;
+          if (!targetId || getUsed() >= getBudget()) return;
+          const tok = (availableTargets.length > 0 ? availableTargets : allTargets).find((t) => t.id === targetId);
+          if (!tok) return;
+          allocState.push({ tokenId: tok.id, name: tok.name, count: 1 });
+          renderAllocations();
+        });
 
         rerollBtn?.addEventListener("click", (evt) => {
           evt.preventDefault();
@@ -268,8 +405,9 @@ export function openCastRollDialog({
 
           if (mode === "none") {
             for (const cb of allyCbs) {
-              cb.disabled = true;
-              cb.checked = false;
+              // Keep ally checkboxes interactive when Sculpt Spells is available so clicking one auto-enables Sculpt
+              cb.disabled = !allowSculpt;
+              if (autoCheck) cb.checked = false;
             }
             return;
           }
@@ -303,12 +441,19 @@ export function openCastRollDialog({
             formulaEl.value = nextFormula;
           }
           updateLimitState(false);
+          renderAllocations();
         });
+
+        renderAllocations();
 
         modeEl?.addEventListener("change", () => updateLimitState(true));
 
         for (const cb of allyCbs) {
           cb.addEventListener("change", () => {
+            if (cb.checked && modeEl && modeEl.value === "none" && allowSculpt) {
+              modeEl.value = "sculpt";
+              updateLimitState(false);
+            }
             const mode = modeEl?.value || "none";
             const lvl = Number(levelEl?.value || initialLevel);
             const limit = computeFriendlyFireLimit(mode, { castLevel: lvl, chaMod: detected.chaMod });

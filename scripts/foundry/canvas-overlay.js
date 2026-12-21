@@ -491,6 +491,8 @@ export class CanvasOverlay {
       damage: context.damage ?? null,
       damageType: context.damageType ?? null,
       aoeRadiusPx: context.aoeRadiusPx ?? null,
+      delayOffsetMs: Number.isFinite(Number(context.delayOffsetMs)) ? Number(context.delayOffsetMs) : 0,
+      arcOffsetPx: Number.isFinite(Number(context.arcOffsetPx)) ? Number(context.arcOffsetPx) : 0,
       persistOnly: Boolean(context.persistOnly),
       forceText: Boolean(context.forceText),
       vars: context.vars && typeof context.vars === "object" ? context.vars : undefined

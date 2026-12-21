@@ -9,7 +9,9 @@ import {
   normalizeSpell,
   validateSpell,
   calculateMaxTargets,
-  calculateTransferDamage
+  calculateTransferDamage,
+  isMultiHitSpell,
+  calculateHitCount
 } from "/scripts/shared/spell-schema.js";
 
 import {
@@ -17,7 +19,11 @@ import {
   rollDiceFormula,
   computeFriendlyFireLimit,
   computeTargetDamage,
-  pickRandomPhrase
+  pickRandomPhrase,
+  expandHitAllocations,
+  rollMultiHitDamage,
+  rollAttackRoll,
+  doubleDiceFormulaForCrit
 } from "/scripts/shared/targeting-math.js";
 
 import { createLibraryPanel } from "./ui/library-panel.js";
@@ -560,22 +566,27 @@ const sandbox = createBattlemapSandbox(document.getElementById("battlemap-stage"
   onCastSpell: ({ caster, targets, castLevel, targetCount, damage }) => {
     const sp = getActiveSpell();
     if (!sp) return;
-    const maxTargets = calculateMaxTargets(sp.mechanics || {}, castLevel);
-    const isSelfSpell = Number(sp.mechanics?.rangeFt ?? 60) === 0 || sp.mechanics?.preset === "aura";
+    const isCantripSpell = Number(sp.level ?? sp.mechanics?.baseLevel ?? 1) === 0;
+    const effLevel = isCantripSpell ? 0 : castLevel;
+    const maxTargets = calculateMaxTargets(sp.mechanics || {}, effLevel);
+    const isSelfSpell = sp.mechanics?.targetFilter === "self";
 
     // Interactive Range Ring + Cursor AoE placement for AoE-enabled spells
     if (sp.mechanics?.aoe?.enabled) {
-      sandbox.startAoeTargeting(sp, castLevel);
+      sandbox.startAoeTargeting(sp, effLevel);
       return;
     }
 
     // Explicit on-canvas numbered multi-target picking for multi-target spells or empty selection
-    if (!isSelfSpell && (maxTargets > 1 || targetCount === 0 || targets.length === 0)) {
+    if (!isSelfSpell && (isMultiHitSpell(sp) || maxTargets > 1 || targetCount === 0 || targets.length === 0)) {
       sandbox.startMultiTargetPicking(sp, {
-        castLevel,
+        castLevel: effLevel,
         maxTargets: Math.max(1, maxTargets),
-        onConfirm: ({ targets: picked }) => {
-          if (sp.mechanics?.dice?.enabled) {
+        targetFilter: sp.mechanics?.targetFilter || "any",
+        allowDuplicates: isMultiHitSpell(sp) && sp.mechanics?.multiHit?.allowDuplicateTargets !== false,
+        unitLabel: sp.mechanics?.multiHit?.unitLabel || "target",
+        onConfirm: ({ targets: picked, allocations }) => {
+          if (sp.mechanics?.dice?.enabled || isMultiHitSpell(sp)) {
             const pickedEnemies = picked.filter((t) => !(t.isAlly || t.role === "ally"));
             const pickedAllies = picked.filter((t) => t.isAlly || t.role === "ally");
             openCastRollModal({
@@ -583,8 +594,9 @@ const sandbox = createBattlemapSandbox(document.getElementById("battlemap-stage"
               origin: null,
               enemies: pickedEnemies,
               allies: pickedAllies,
+              allocations: allocations || null,
               sizePx: 0,
-              castLevel
+              castLevel: effLevel
             });
           } else {
             sandbox.clearEffects(sp.id);
@@ -594,10 +606,10 @@ const sandbox = createBattlemapSandbox(document.getElementById("battlemap-stage"
                 casterId: caster.id,
                 targetId: t.id,
                 tag: `spell:${sp.id}:${t.id}`,
-                castLevel,
+                castLevel: effLevel,
                 damage
               });
-              const vars = buildContextVars(sp, { caster, target: t, castLevel, damage });
+              const vars = buildContextVars(sp, { caster, target: t, castLevel: effLevel, damage });
               chatSim.addCard({
                 sender: caster.name,
                 eventName: "onCast",
@@ -612,7 +624,7 @@ const sandbox = createBattlemapSandbox(document.getElementById("battlemap-stage"
                 }
               });
             }
-            sandbox.setHud(`Cast ${sp.name} (L${castLevel}) on ${picked.map((t) => t.name).join(", ")}`, "ok");
+            sandbox.setHud(`Cast ${sp.name} (${isCantripSpell ? "Cantrip" : `L${effLevel}`}) on ${picked.map((t) => t.name).join(", ")}`, "ok");
           }
         }
       });
@@ -628,7 +640,7 @@ const sandbox = createBattlemapSandbox(document.getElementById("battlemap-stage"
         enemies: effective,
         allies: [],
         sizePx: 0,
-        castLevel
+        castLevel: effLevel
       });
       return;
     }
@@ -805,9 +817,16 @@ function escHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 0, castLevel = 3 }) {
+function openCastRollModal({ spell, origin, enemies = [], allies = [], allocations = null, sizePx = 0, castLevel = 3 }) {
   if (!spell) return;
   const m = spell.mechanics || {};
+  const isMultiHit = isMultiHitSpell(spell);
+  const mhCfg = m.multiHit || {};
+  const unitLabel = String(mhCfg.unitLabel || "missile").trim() || "missile";
+  const allowDupTargets = mhCfg.allowDuplicateTargets !== false;
+  const isMultiAttack = isMultiHit && Boolean(m.attackRoll?.enabled);
+  let rollMode = mhCfg.rollMode === "singleShared" ? "singleShared" : "perHit";
+
   const diceCfg = m.dice || { enabled: false, formula: "", upcastDice: "", upcastStepLevels: 1, damageType: m.damageType || "fire", bonus: 0 };
   const saveCfg = m.save || { enabled: false, ability: "dex", halfOnSave: true, defaultDc: 15 };
   const ffCfg = m.friendlyFire || { allowSculptSpells: false, allowCarefulSpell: false };
@@ -830,9 +849,62 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
   const selectedIds = new Set(allCandidates.map((t) => t.id));
   const sb = sandbox.getState();
 
+  // Multi-hit allocation map: tokenId -> count
+  const allocMap = new Map();
+  if (isMultiHit) {
+    if (Array.isArray(allocations) && allocations.length > 0) {
+      for (const a of allocations) {
+        if (!a?.tokenId || !(a.count > 0)) continue;
+        allocMap.set(a.tokenId, (allocMap.get(a.tokenId) || 0) + Math.round(a.count));
+      }
+    } else {
+      for (const tk of allCandidates) {
+        allocMap.set(tk.id, (allocMap.get(tk.id) || 0) + 1);
+      }
+    }
+  }
+
+  function getHitBudget() {
+    return Math.max(1, calculateHitCount(m, selectedLevel));
+  }
+
+  function getTotalAllocated() {
+    let sum = 0;
+    for (const c of allocMap.values()) sum += c;
+    return sum;
+  }
+
+  function trimAllocationsToBudget() {
+    const budget = getHitBudget();
+    let total = getTotalAllocated();
+    if (total <= budget) return;
+    const keys = Array.from(allocMap.keys()).reverse();
+    for (const k of keys) {
+      if (total <= budget) break;
+      const cur = allocMap.get(k) || 0;
+      const take = Math.min(cur, total - budget);
+      const next = cur - take;
+      if (next <= 0) allocMap.delete(k);
+      else allocMap.set(k, next);
+      total -= take;
+    }
+  }
+
+  function getFilterEligibleTokens() {
+    const filter = m.targetFilter || "any";
+    const allTokens = sandbox.getTokens ? sandbox.getTokens() : [];
+    return allTokens.filter((tk) => {
+      if (!tk || (tk.id === sb.caster?.id && filter !== "self" && filter !== "ally" && filter !== "any")) return false;
+      const isAllyTk = Boolean(tk.isAlly || tk.role === "ally" || tk.role === "caster" || tk.disposition === "friendly");
+      if (filter === "enemy" && isAllyTk) return false;
+      if (filter === "ally" && !isAllyTk) return false;
+      return !allocMap.has(tk.id);
+    });
+  }
+
   const ffOptions = [{ value: "none", label: "None (All targets affected)" }];
-  if (ffCfg.allowSculptSpells) ffOptions.push({ value: "sculpt", label: "Sculpt Spells (0 dmg, auto-succeed)" });
-  if (ffCfg.allowCarefulSpell) ffOptions.push({ value: "careful", label: "Careful Spell (auto-save)" });
+  if (ffCfg.allowSculptSpells) ffOptions.push({ value: "sculpt", label: "Sculpt Spells - Allies take 0 damage (Evocation Wizard)" });
+  if (ffCfg.allowCarefulSpell) ffOptions.push({ value: "careful", label: "Careful Spell - Allies auto-save for half damage (Sorcerer)" });
 
   function getLimit() {
     return computeFriendlyFireLimit(protectionMode, { castLevel: selectedLevel, chaMod: 3 });
@@ -840,26 +912,53 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
 
   function renderModal() {
     const limit = getLimit();
+    const hitBudget = isMultiHit ? getHitBudget() : 0;
+    const totalAllocated = isMultiHit ? getTotalAllocated() : 0;
+    const addableTokens = isMultiHit ? getFilterEligibleTokens() : [];
+    const pluralUnit = hitBudget === 1 ? unitLabel : `${unitLabel}s`;
+
     const levelOpts = isCantrip
-      ? [
-          { value: 0, label: `Tier 1 (${computeUpcastFormula(diceCfg, 0, 0) || diceCfg.formula})` },
-          { value: 1, label: `Tier 2 (${computeUpcastFormula(diceCfg, 0, 1) || diceCfg.formula})` },
-          { value: 2, label: `Tier 3 (${computeUpcastFormula(diceCfg, 0, 2) || diceCfg.formula})` },
-          { value: 3, label: `Tier 4 (${computeUpcastFormula(diceCfg, 0, 3) || diceCfg.formula})` }
-        ]
-      : Array.from({ length: 10 - baseLevel }, (_, i) => ({ value: baseLevel + i, label: `Level ${baseLevel + i}` }));
+      ? [0, 1, 2, 3].map((tier) => {
+          const tHits = isMultiHit ? calculateHitCount(m, tier) : 0;
+          const tFormula = computeUpcastFormula(diceCfg, 0, tier) || diceCfg.formula;
+          return {
+            value: tier,
+            label: isMultiHit
+              ? `Tier ${tier + 1} (${tHits} ${tHits === 1 ? unitLabel : `${unitLabel}s`}, ${tFormula})`
+              : `Tier ${tier + 1} (${tFormula})`
+          };
+        })
+      : Array.from({ length: 10 - baseLevel }, (_, i) => {
+          const lvl = baseLevel + i;
+          const lHits = isMultiHit ? calculateHitCount(m, lvl) : 0;
+          return {
+            value: lvl,
+            label: isMultiHit ? `Level ${lvl} (${lHits} ${lHits === 1 ? unitLabel : `${unitLabel}s`})` : `Level ${lvl}`
+          };
+        });
+
+    const rollBtnLabel = isMultiAttack
+      ? `Roll ${totalAllocated} ${totalAllocated === 1 ? unitLabel : `${unitLabel}s`}`
+      : isMultiHit
+        ? `Fire ${totalAllocated} ${totalAllocated === 1 ? unitLabel : `${unitLabel}s`}`
+        : "Roll Damage";
 
     dialogRoot.innerHTML = `
       <div class="modal-backdrop" id="cr-backdrop">
-        <div class="modal" style="max-width:460px;" role="dialog" aria-modal="true" aria-labelledby="cr-title">
+        <div class="modal" style="max-width:490px;" role="dialog" aria-modal="true" aria-labelledby="cr-title">
           <div class="modal-header">
             <span id="cr-title" class="modal-title">Cast &amp; Roll: ${escHtml(spell.name)}</span>
             <button id="cr-close" class="btn btn-ghost btn-xs" type="button">Cancel</button>
           </div>
           <div class="modal-body">
             <div class="roll-preview-bar">
-              <span>Enemies: <strong>${allEnemies.length}</strong> | Allies: <strong style="color:#245f73">${allAllies.length}</strong></span>
-              <span>${sizePx > 0 ? `${Math.round(sizePx / 10)} ft ${escHtml(m.aoe?.shape || "sphere")}` : "Direct"}</span>
+              ${
+                isMultiHit
+                  ? `<span>Allocated: <strong>${totalAllocated} / ${hitBudget}</strong> ${escHtml(pluralUnit)}</span>
+                     <span>${isMultiAttack ? `Spell Atk +${m.attackRoll?.bonus ?? 7}` : "Auto-Hit"}</span>`
+                  : `<span>Enemies: <strong>${allEnemies.length}</strong> | Allies: <strong style="color:#245f73">${allAllies.length}</strong></span>
+                     <span>${sizePx > 0 ? `${Math.round(sizePx / 10)} ft ${escHtml(m.aoe?.shape || "sphere")}` : "Direct"}</span>`
+              }
             </div>
 
             <div class="field-grid">
@@ -869,12 +968,26 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
                   ${levelOpts.map((o) => `<option value="${o.value}" ${o.value === selectedLevel ? "selected" : ""}>${escHtml(o.label)}</option>`).join("")}
                 </select>
               </div>
-              <div class="field">
-                <label class="field-label">Save DC (${escHtml((saveCfg.ability || "dex").toUpperCase())})</label>
-                <input id="cr-dc" type="number" min="1" max="30" value="${saveDc}" ${saveCfg.enabled ? "" : "disabled"} />
-              </div>
+              ${
+                isMultiHit && !isMultiAttack
+                  ? `
+                  <div class="field">
+                    <label class="field-label">Roll Mode</label>
+                    <select id="cr-roll-mode">
+                      <option value="perHit" ${rollMode === "perHit" ? "selected" : ""}>Per-${escHtml(unitLabel.charAt(0).toUpperCase() + unitLabel.slice(1))} Roll</option>
+                      <option value="singleShared" ${rollMode === "singleShared" ? "selected" : ""}>Single Shared Roll (RAW 5e)</option>
+                    </select>
+                  </div>
+                `
+                  : `
+                  <div class="field">
+                    <label class="field-label">Save DC (${escHtml((saveCfg.ability || "dex").toUpperCase())})</label>
+                    <input id="cr-dc" type="number" min="1" max="30" value="${saveDc}" ${saveCfg.enabled && !isMultiAttack ? "" : "disabled"} />
+                  </div>
+                `
+              }
               <div class="field field-full">
-                <label class="field-label">Damage Formula (${escHtml(diceCfg.damageType || m.damageType || "fire")})</label>
+                <label class="field-label">${isMultiHit ? `Per-${unitLabel.charAt(0).toUpperCase() + unitLabel.slice(1)} ` : ""}Damage Formula (${escHtml(diceCfg.damageType || m.damageType || "fire")})</label>
                 <input id="cr-formula" class="mono" type="text" value="${escHtml(formula)}" placeholder="8d6" />
               </div>
               ${
@@ -893,35 +1006,84 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
             </div>
 
             ${
-              !m.aoe?.enabled && allCandidates.length > 0
+              isMultiHit
                 ? `
                 <div class="field">
                   <label class="field-label">
-                    <span>Selected Targets</span>
-                    <span class="field-val mono">${selectedIds.size} / ${allCandidates.length}</span>
+                    <span>${escHtml(unitLabel.charAt(0).toUpperCase() + unitLabel.slice(1))} Allocation</span>
+                    <span class="field-val mono">${totalAllocated} / ${hitBudget}</span>
                   </label>
-                  <div class="ally-check-list" id="cr-target-review">
-                    ${allCandidates
-                      .map(
-                        (tk) => `
-                        <label class="ally-check-row">
-                          <span class="check-row">
-                            <input type="checkbox" data-review-id="${escHtml(tk.id)}" ${selectedIds.has(tk.id) ? "checked" : ""} />
-                            <span>${escHtml(tk.name)}</span>
-                          </span>
-                          <span class="pill ${tk.isAlly ? "pill-cyan" : "pill-amber"}">${tk.isAlly ? "Ally" : "Enemy"} ${tk.hp}/${tk.maxHp}</span>
-                        </label>
-                      `
-                      )
-                      .join("")}
+                  <div class="ally-check-list" id="cr-mh-list">
+                    ${
+                      allocMap.size === 0
+                        ? `<div class="dim" style="font-size:11px;padding:4px 6px;">No targets allocated yet. Add a target below.</div>`
+                        : Array.from(allocMap.entries())
+                            .map(([tid, cnt]) => {
+                              const tk = sandbox.getToken(tid);
+                              if (!tk) return "";
+                              const isAllyTk = Boolean(tk.isAlly || tk.role === "ally" || tk.role === "caster");
+                              const maxForRow = allowDupTargets ? hitBudget : 1;
+                              const plusDisabled = totalAllocated >= hitBudget || cnt >= maxForRow;
+                              return `
+                                <div class="ally-check-row" style="justify-content:space-between;gap:8px;">
+                                  <span style="display:flex;align-items:center;gap:6px;min-width:0;">
+                                    <strong style="font-size:12px;">${escHtml(tk.name)}</strong>
+                                    <span class="pill ${isAllyTk ? "pill-cyan" : "pill-amber"}">${tk.hp}/${tk.maxHp}</span>
+                                  </span>
+                                  <span class="sf-stepper">
+                                    <button type="button" data-mh-dec="${escHtml(tid)}" aria-label="Remove one ${escHtml(unitLabel)}">-</button>
+                                    <span class="sf-stepper-val">${cnt}</span>
+                                    <button type="button" data-mh-inc="${escHtml(tid)}" ${plusDisabled ? "disabled" : ""} aria-label="Add one ${escHtml(unitLabel)}">+</button>
+                                  </span>
+                                </div>
+                              `;
+                            })
+                            .join("")
+                    }
                   </div>
+                  ${
+                    addableTokens.length > 0 && totalAllocated < hitBudget
+                      ? `
+                      <div style="display:flex;gap:6px;margin-top:6px;">
+                        <select id="cr-mh-add-select" style="flex:1 1 auto;">
+                          ${addableTokens.map((tk) => `<option value="${escHtml(tk.id)}">${escHtml(tk.name)} (${tk.hp}/${tk.maxHp} HP)</option>`).join("")}
+                        </select>
+                        <button id="cr-mh-add-btn" class="btn btn-secondary btn-xs" type="button">+ Add Target</button>
+                      </div>
+                    `
+                      : ""
+                  }
                 </div>
               `
-                : ""
+                : !m.aoe?.enabled && allCandidates.length > 0
+                  ? `
+                  <div class="field">
+                    <label class="field-label">
+                      <span>Selected Targets</span>
+                      <span class="field-val mono">${selectedIds.size} / ${allCandidates.length}</span>
+                    </label>
+                    <div class="ally-check-list" id="cr-target-review">
+                      ${allCandidates
+                        .map(
+                          (tk) => `
+                          <label class="ally-check-row">
+                            <span class="check-row">
+                              <input type="checkbox" data-review-id="${escHtml(tk.id)}" ${selectedIds.has(tk.id) ? "checked" : ""} />
+                              <span>${escHtml(tk.name)}</span>
+                            </span>
+                            <span class="pill ${tk.isAlly ? "pill-cyan" : "pill-amber"}">${tk.isAlly ? "Ally" : "Enemy"} ${tk.hp}/${tk.maxHp}</span>
+                          </label>
+                        `
+                        )
+                        .join("")}
+                    </div>
+                  </div>
+                `
+                  : ""
             }
 
             ${
-              ffOptions.length > 1
+              !isMultiHit && ffOptions.length > 1
                 ? `
                 <div class="field">
                   <label class="field-label">
@@ -933,29 +1095,26 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
                   </select>
                 </div>
                 ${
-                  protectionMode !== "none"
+                  allAllies.length > 0
                     ? `<div class="ally-check-list" id="cr-ally-list">
-                        ${
-                          allAllies.length
-                            ? allAllies
-                                .map((a) => {
-                                  const checked = protectedIds.has(a.id);
-                                  const disabled = !checked && protectedIds.size >= limit;
-                                  return `
-                                    <label class="ally-check-row">
-                                      <span class="check-row">
-                                        <input type="checkbox" data-ally-id="${escHtml(a.id)}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} />
-                                        <span>${escHtml(a.name)}</span>
-                                      </span>
-                                      <span class="pill pill-cyan">Ally ${a.hp}/${a.maxHp}</span>
-                                    </label>
-                                  `;
-                                })
-                                .join("")
-                            : `<div class="dim" style="font-size:11px;padding:2px 4px;">No allies caught inside this AoE.</div>`
-                        }
+                        <div class="dim" style="font-size:10.5px;padding:1px 4px;">${protectionMode === "none" ? "Check an ally to enable Sculpt Spells (0 damage):" : `Protected (${protectedIds.size}/${limit}):`}</div>
+                        ${allAllies
+                          .map((a) => {
+                            const checked = protectedIds.has(a.id);
+                            const disabled = protectionMode !== "none" && !checked && protectedIds.size >= limit;
+                            return `
+                              <label class="ally-check-row">
+                                <span class="check-row">
+                                  <input type="checkbox" data-ally-id="${escHtml(a.id)}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} />
+                                  <span>${escHtml(a.name)}</span>
+                                </span>
+                                <span class="pill pill-cyan">${checked && protectionMode === "sculpt" ? "0 dmg" : `Ally ${a.hp}/${a.maxHp}`}</span>
+                              </label>
+                            `;
+                          })
+                          .join("")}
                       </div>`
-                    : ""
+                    : `<div class="dim" style="font-size:11px;padding:2px 4px;">No allies caught inside this AoE.</div>`
                 }
               `
                 : ""
@@ -963,7 +1122,7 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
           </div>
           <div class="modal-footer">
             <button id="cr-cancel" class="btn btn-secondary btn-sm" type="button">Cancel</button>
-            <button id="cr-roll" class="btn btn-primary btn-sm" type="button">Roll Damage</button>
+            <button id="cr-roll" class="btn btn-primary btn-sm" type="button" ${isMultiHit && totalAllocated === 0 ? "disabled" : ""}>${escHtml(rollBtnLabel)}</button>
           </div>
         </div>
       </div>
@@ -977,8 +1136,10 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
     dialogRoot.querySelector("#cr-cancel")?.addEventListener("click", close);
 
     dialogRoot.querySelector("#cr-level")?.addEventListener("change", (e) => {
-      selectedLevel = Number(e.target.value) || baseLevel;
+      selectedLevel = Number(e.target.value);
+      if (!Number.isFinite(selectedLevel)) selectedLevel = baseLevel;
       formula = computeUpcastFormula(diceCfg, baseLevel, selectedLevel) || diceCfg.formula || formula;
+      if (isMultiHit) trimAllocationsToBudget();
       const newLimit = getLimit();
       if (protectedIds.size > newLimit) {
         const keep = Array.from(protectedIds).slice(0, newLimit);
@@ -986,6 +1147,10 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
         for (const id of keep) protectedIds.add(id);
       }
       renderModal();
+    });
+
+    dialogRoot.querySelector("#cr-roll-mode")?.addEventListener("change", (e) => {
+      rollMode = e.target.value === "singleShared" ? "singleShared" : "perHit";
     });
 
     dialogRoot.querySelector("#cr-dc")?.addEventListener("input", (e) => {
@@ -1008,6 +1173,36 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
         const pInp = dialogRoot.querySelector("#cr-phrase");
         if (pInp) pInp.value = next;
       }
+    });
+
+    dialogRoot.querySelectorAll("[data-mh-dec]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tid = btn.dataset.mhDec;
+        const cur = allocMap.get(tid) || 0;
+        if (cur <= 1) allocMap.delete(tid);
+        else allocMap.set(tid, cur - 1);
+        renderModal();
+      });
+    });
+
+    dialogRoot.querySelectorAll("[data-mh-inc]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tid = btn.dataset.mhInc;
+        const budget = getHitBudget();
+        const cur = allocMap.get(tid) || 0;
+        const maxForRow = allowDupTargets ? budget : 1;
+        if (getTotalAllocated() >= budget || cur >= maxForRow) return;
+        allocMap.set(tid, cur + 1);
+        renderModal();
+      });
+    });
+
+    dialogRoot.querySelector("#cr-mh-add-btn")?.addEventListener("click", () => {
+      const sel = dialogRoot.querySelector("#cr-mh-add-select");
+      const tid = sel?.value;
+      if (!tid || getTotalAllocated() >= getHitBudget()) return;
+      allocMap.set(tid, (allocMap.get(tid) || 0) + 1);
+      renderModal();
     });
 
     dialogRoot.querySelector("#cr-ff-mode")?.addEventListener("change", (e) => {
@@ -1035,9 +1230,15 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
       cb.addEventListener("change", () => {
         const id = cb.dataset.allyId;
         if (cb.checked) {
+          if (protectionMode === "none" && ffCfg.allowSculptSpells) {
+            protectionMode = "sculpt";
+          } else if (protectionMode === "none" && ffCfg.allowCarefulSpell) {
+            protectionMode = "careful";
+          }
           if (protectedIds.size < getLimit()) protectedIds.add(id);
         } else {
           protectedIds.delete(id);
+          if (protectedIds.size === 0) protectionMode = "none";
         }
         renderModal();
       });
@@ -1045,6 +1246,183 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
 
     dialogRoot.querySelector("#cr-roll")?.addEventListener("click", () => {
       const safeFormula = (formula || diceCfg.formula || "1d6").trim();
+      const dmgType = diceCfg.damageType || m.damageType || "fire";
+
+      if (isMultiHit) {
+        const allocList = Array.from(allocMap.entries())
+          .filter(([, cnt]) => cnt > 0)
+          .map(([tid, count]) => ({ tokenId: tid, count, token: sandbox.getToken(tid) }))
+          .filter((a) => a.token);
+
+        if (!allocList.length) {
+          showToast("Allocate at least one hit to a target.", "warn");
+          return;
+        }
+
+        const expanded = expandHitAllocations(allocList);
+        const staggerMs = Math.max(0, Number(mhCfg.staggerMs ?? 120));
+        const arcSpread = Number(mhCfg.arcSpread ?? 55);
+        const playVars = phrase ? { phrase } : undefined;
+        const burstId = Date.now();
+
+        expanded.forEach((item) => {
+          sandbox.playEvent(spell, "onCast", {
+            casterId: sb.caster.id,
+            targetId: item.tokenId,
+            tag: `mh:${spell.id}:${item.tokenId}:${burstId}:${item.globalHitIndex}`,
+            castLevel: selectedLevel,
+            delayOffsetMs: item.globalHitIndex * staggerMs,
+            arcOffsetPx: item.arcOffset * arcSpread,
+            damageType: dmgType,
+            vars: playVars
+          });
+        });
+
+        if (isMultiAttack) {
+          const toHit = Number(m.attackRoll?.bonus ?? 7);
+          const resTargets = [];
+          let grandTotal = 0;
+          let hitsLanded = 0;
+          let totalShots = 0;
+
+          for (const entry of allocList) {
+            const tk = entry.token;
+            const isAllyTk = Boolean(tk.isAlly || tk.role === "ally" || tk.role === "caster");
+            const effAc = Number(tk.ac) || 13;
+            const attackHits = [];
+            let targetSubtotal = 0;
+            let targetHits = 0;
+
+            for (let i = 0; i < entry.count; i++) {
+              totalShots += 1;
+              const atkRoll = rollAttackRoll({ toHit, targetAc: effAc });
+              let dmgVal = 0;
+              if (atkRoll.hit) {
+                const fUse = atkRoll.crit ? doubleDiceFormulaForCrit(safeFormula) : safeFormula;
+                try {
+                  dmgVal = rollDiceFormula(fUse).total;
+                } catch (err) {
+                  showToast(`Invalid dice formula: ${err.message}`, "error");
+                  return;
+                }
+                targetHits += 1;
+                hitsLanded += 1;
+                targetSubtotal += dmgVal;
+              }
+              attackHits.push({ hit: Boolean(atkRoll.hit), crit: Boolean(atkRoll.crit), damage: dmgVal });
+            }
+
+            grandTotal += targetSubtotal;
+            resTargets.push({
+              tokenId: tk.id,
+              name: tk.name,
+              isAlly: isAllyTk,
+              protection: "none",
+              saveOutcome: "failed",
+              saveRollTotal: null,
+              saveRollDetail: null,
+              hitCount: entry.count,
+              attackHits,
+              hitRollsSummary: `${targetHits}/${entry.count} hit (AC ${effAc})`,
+              calculatedDamage: targetSubtotal,
+              applied: targetSubtotal === 0,
+              appliedDamage: targetSubtotal === 0 ? 0 : null
+            });
+          }
+
+          chatSim.addResolution({
+            spellId: spell.id,
+            spellName: spell.name,
+            accentColor: spell.events?.onCast?.chat?.accentColor || m.aoe?.color || "#f97316",
+            icon: spell.events?.onCast?.chat?.icon || "",
+            castLevel: selectedLevel,
+            casterId: sb.caster.id,
+            casterName: sb.caster.name,
+            rollFormula: safeFormula,
+            rollTotal: grandTotal,
+            rollBreakdown: `${hitsLanded}/${totalShots} ${unitLabel}(s) hit`,
+            damageType: dmgType,
+            saveAbility: "",
+            saveDc: null,
+            halfOnSave: false,
+            protectionMode: "none",
+            isMultiHit: true,
+            unitLabel,
+            isAutoHit: false,
+            targets: resTargets
+          });
+
+          close();
+          sandbox.setHud(`${spell.name}: ${hitsLanded}/${totalShots} hit for ${grandTotal} ${dmgType}`, hitsLanded > 0 ? "ok" : "warn");
+          showToast(`${spell.name}: ${hitsLanded}/${totalShots} hit (${grandTotal} ${dmgType}).`, "success");
+          return;
+        }
+
+        let multiRes;
+        try {
+          multiRes = rollMultiHitDamage({ allocations: allocList, formula: safeFormula, rollMode });
+        } catch (err) {
+          showToast(`Invalid dice formula: ${err.message}`, "error");
+          return;
+        }
+
+        const totalHits = expanded.length;
+        const resTargets = multiRes.perTarget.map((pt) => {
+          const tk = sandbox.getToken(pt.tokenId);
+          const isAllyTk = Boolean(tk?.isAlly || tk?.role === "ally" || tk?.role === "caster");
+          const summary =
+            rollMode === "singleShared" && multiRes.sharedRoll
+              ? `Shared ${multiRes.sharedRoll.total} x${pt.count} = ${pt.subtotal}`
+              : pt.hits.length === 1
+                ? `${pt.hits[0].breakdown || pt.hits[0].total} = ${pt.subtotal}`
+                : `${pt.hits.map((h) => h.total).join(" + ")} = ${pt.subtotal}`;
+          return {
+            tokenId: pt.tokenId,
+            name: tk?.name || pt.tokenId,
+            isAlly: isAllyTk,
+            protection: "none",
+            saveOutcome: "failed",
+            saveRollTotal: null,
+            saveRollDetail: null,
+            hitCount: pt.count,
+            hitRollsSummary: summary,
+            calculatedDamage: pt.subtotal,
+            applied: false,
+            appliedDamage: null
+          };
+        });
+
+        chatSim.addResolution({
+          spellId: spell.id,
+          spellName: spell.name,
+          accentColor: spell.events?.onCast?.chat?.accentColor || m.aoe?.color || "#e879f9",
+          icon: spell.events?.onCast?.chat?.icon || "",
+          castLevel: selectedLevel,
+          casterId: sb.caster.id,
+          casterName: sb.caster.name,
+          rollFormula: safeFormula,
+          rollTotal: multiRes.totalDamage,
+          rollBreakdown:
+            rollMode === "singleShared" && multiRes.sharedRoll
+              ? `Shared roll ${multiRes.sharedRoll.breakdown || multiRes.sharedRoll.total} across ${totalHits} ${unitLabel}(s)`
+              : `${totalHits} ${unitLabel}(s) rolled individually`,
+          damageType: dmgType,
+          saveAbility: "",
+          saveDc: null,
+          halfOnSave: false,
+          protectionMode: "none",
+          isMultiHit: true,
+          unitLabel,
+          isAutoHit: true,
+          targets: resTargets
+        });
+
+        close();
+        sandbox.setHud(`${spell.name}: fired ${totalHits} ${unitLabel}(s) for ${multiRes.totalDamage} ${dmgType}`, "ok");
+        showToast(`Fired ${totalHits} ${unitLabel}(s) for ${multiRes.totalDamage} ${dmgType}.`, "success");
+        return;
+      }
+
       let rolled;
       try {
         rolled = rollDiceFormula(safeFormula);
@@ -1053,26 +1431,28 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
         return;
       }
 
-      const dmgType = diceCfg.damageType || m.damageType || "fire";
       const halfOnSave = saveCfg.halfOnSave !== false;
       const activePool = !m.aoe?.enabled && selectedIds.size > 0
         ? allCandidates.filter((tk) => selectedIds.has(tk.id))
         : allCandidates;
       const targets = activePool.map((tk) => {
-        const isAlly = Boolean(tk.isAlly || tk.role === "ally" || tk.disposition === "friendly");
+        const isAlly = Boolean(tk.isAlly || tk.role === "ally" || tk.role === "caster" || tk.disposition === "friendly");
         const isProtected = isAlly && protectedIds.has(tk.id) && protectionMode !== "none";
         const protection = isProtected ? protectionMode : "none";
+        const isSculpted = protection === "sculpt";
         const saveOutcome = isProtected
           ? "auto-saved"
           : saveCfg.enabled
             ? "pending"
             : "failed";
-        const calcDmg = computeTargetDamage({
-          totalDamage: rolled.total,
-          saveOutcome,
-          halfOnSave,
-          protection
-        });
+        const calcDmg = isSculpted
+          ? 0
+          : computeTargetDamage({
+              totalDamage: rolled.total,
+              saveOutcome,
+              halfOnSave,
+              protection
+            });
         return {
           tokenId: tk.id,
           name: tk.name,
@@ -1082,8 +1462,8 @@ function openCastRollModal({ spell, origin, enemies = [], allies = [], sizePx = 
           saveRollTotal: null,
           saveRollDetail: null,
           calculatedDamage: calcDmg,
-          applied: false,
-          appliedDamage: null
+          applied: isSculpted,
+          appliedDamage: isSculpted ? 0 : null
         };
       });
 
@@ -1172,7 +1552,7 @@ function handleResolutionAction({ action, resolution, targetId, mode, spellId, r
   }
 
   function applyOneDamage(t, dmgAmount) {
-    if (!t || t.applied) return;
+    if (!t || t.applied || t.protection === "sculpt") return;
     const amt = Math.max(0, Math.round(Number(dmgAmount) || 0));
     t.applied = true;
     t.appliedDamage = amt;
@@ -1204,9 +1584,10 @@ function handleResolutionAction({ action, resolution, targetId, mode, spellId, r
   } else if (action === "applyTargetDamage") {
     const t = resolution.targets.find((item) => item.tokenId === targetId);
     if (t && !t.applied) {
+      const baseDmg = resolution.isMultiHit ? (Number(t.calculatedDamage) || 0) : (Number(resolution.rollTotal) || 0);
       let amt = t.calculatedDamage;
-      if (mode === "full") amt = resolution.rollTotal;
-      else if (mode === "half") amt = Math.floor(resolution.rollTotal / 2);
+      if (mode === "full") amt = baseDmg;
+      else if (mode === "half") amt = Math.floor(baseDmg / 2);
       else if (mode === "skip") amt = 0;
       applyOneDamage(t, amt);
       rerender?.();

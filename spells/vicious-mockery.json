@@ -54,6 +54,16 @@
       ]
     },
     "targetFilter": "enemy",
+    "statusEffect": {
+      "enabled": true,
+      "id": "disadvantage",
+      "label": "Disadvantage",
+      "foundryStatusId": "",
+      "applyOn": "fail",
+      "repeatSaveEndOfTurn": false,
+      "repeatSaveAbility": "wis",
+      "persistVisualUntilBreak": false
+    },
     "overlayColors": {
       "losBlockedColor": "#f43f5e",
       "rangeRingColor": "#c084fc",

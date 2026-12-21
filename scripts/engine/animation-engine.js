@@ -122,6 +122,8 @@ export class SpellAnimationEngine {
     const aoeRadiusPx = Number.isFinite(Number(ctx.aoeRadiusPx)) && Number(ctx.aoeRadiusPx) > 0
       ? Number(ctx.aoeRadiusPx)
       : null;
+    const delayOffsetMs = Number.isFinite(Number(ctx.delayOffsetMs)) ? Math.max(0, Number(ctx.delayOffsetMs)) : 0;
+    const arcOffsetPx = Number.isFinite(Number(ctx.arcOffsetPx)) ? Number(ctx.arcOffsetPx) : 0;
     const forceText = Boolean(ctx.forceText);
 
     const vars = {
@@ -150,8 +152,22 @@ export class SpellAnimationEngine {
     for (const layer of visuals) {
       if (!layer || layer.enabled === false) continue;
       let effectiveLayer = layer;
+      const updates = {};
+      let mutated = false;
       if (aoeRadiusPx !== null && layer.type === "burst" && Number.isFinite(layer.radius) && layer.radius > 0) {
-        effectiveLayer = { ...layer, radius: aoeRadiusPx };
+        updates.radius = aoeRadiusPx;
+        mutated = true;
+      }
+      if (delayOffsetMs > 0) {
+        updates.delay = Math.max(0, Number(layer.delay) || 0) + delayOffsetMs;
+        mutated = true;
+      }
+      if (arcOffsetPx !== 0 && layer.type === "projectile") {
+        updates.arcHeight = (Number(layer.arcHeight) || 0) + arcOffsetPx;
+        mutated = true;
+      }
+      if (mutated) {
+        effectiveLayer = { ...layer, ...updates };
       }
       this._seq += 1;
       this._instances.push({

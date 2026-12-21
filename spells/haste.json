@@ -33,6 +33,16 @@
     "acBonus": 2,
     "autoHit": false,
     "targetFilter": "ally",
+    "statusEffect": {
+      "enabled": true,
+      "id": "hasted",
+      "label": "Hasted (+2 AC)",
+      "foundryStatusId": "",
+      "applyOn": "cast",
+      "repeatSaveEndOfTurn": false,
+      "repeatSaveAbility": "wis",
+      "persistVisualUntilBreak": true
+    },
     "rangeFt": 30,
     "aoe": {
       "enabled": false,

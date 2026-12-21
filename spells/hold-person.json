@@ -33,6 +33,16 @@
     "acBonus": 0,
     "autoHit": false,
     "targetFilter": "enemy",
+    "statusEffect": {
+      "enabled": true,
+      "id": "paralyzed",
+      "label": "Paralyzed",
+      "foundryStatusId": "paralyzed",
+      "applyOn": "fail",
+      "repeatSaveEndOfTurn": true,
+      "repeatSaveAbility": "wis",
+      "persistVisualUntilBreak": true
+    },
     "rangeFt": 60,
     "aoe": {
       "enabled": false,

@@ -32,7 +32,7 @@
     },
     "acBonus": 0,
     "autoHit": false,
-    "targetFilter": "enemy",
+    "targetFilter": "self",
     "rangeFt": 0,
     "aoe": {
       "enabled": true,

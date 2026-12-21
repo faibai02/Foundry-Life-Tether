@@ -33,6 +33,16 @@
     "acBonus": 0,
     "autoHit": false,
     "targetFilter": "any",
+    "statusEffect": {
+      "enabled": true,
+      "id": "restrained",
+      "label": "Restrained",
+      "foundryStatusId": "restrained",
+      "applyOn": "fail",
+      "repeatSaveEndOfTurn": true,
+      "repeatSaveAbility": "str",
+      "persistVisualUntilBreak": true
+    },
     "rangeFt": 60,
     "aoe": {
       "enabled": true,

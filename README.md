@@ -17,7 +17,7 @@ The module keeps the ID `life-tether-spell` so existing Foundry worlds auto-upda
 - **Battlemap Text Default OFF**: Floating canvas text layers are disabled by default at both world and client scope, and can be toggled on globally, per client, or per spell inside the in-Foundry Spell Forge Manager.
 - **In-Foundry Spell Forge Manager UI**: Accessible from the Token Controls toolbar (`Spell Forge Manager`) or Module Settings (`Open Spell Forge`), allowing GMs to manage world settings and per-spell overrides, and players to tune personal preferences, search spells, Quick Cast, or Test FX.
 - **Interactive Range Ring, Cursor AoE & Numbered Multi-Target Picking**: AoE spells draw a dashed spell range ring, glowing `sphere`/`cone`/`line`/`cube` templates, and live enemy vs ally highlights. Non-AoE multi-target spells (such as upcast `Life Tether` or `Chain Lightning`) launch an explicit on-canvas numbered target picker (`1`, `2`, `3`, ...) with a floating `Confirm Cast (Enter)` / `Clear` / `Cancel (Esc)` HUD bar.
-- **Dice Rolling, Friendly-Fire Protection & DM Resolution Card**: Native cast dialog supports upcast formula scaling, Save DC editing, Selected Targets review checklists, and automatic detection of **Sculpt Spells** (0 damage, auto-save) and **Careful Spell** (auto-save) with ally protection caps. Rolling evaluates native Foundry `Roll` dice and posts an interactive DM Resolution Card with full DM save roll details (`saveRollDetail`), `Roll Save`, `Roll All Saves`, `Full`/`Half`/`Skip`, and `Apply All Damage` buttons.
+- **Dice Rolling, Friendly-Fire Protection & DM Resolution Card**: Native cast dialog supports upcast formula scaling, Save DC editing, Selected Targets review checklists, and automatic detection of **Sculpt Spells** (allies take **0 damage**, pre-marked `SCULPTED (0 dmg)` and hard-guarded against accidental damage) and **Careful Spell** (allies auto-save for half damage) with ally protection caps. Rolling evaluates native Foundry `Roll` dice and posts an interactive DM Resolution Card with full DM save roll details (`saveRollDetail`), `Roll Save`, `Roll All Saves`, `Full`/`Half`/`Skip`, and `Apply All Damage` buttons.
 - **Persistent Effect Restoration**: Re-attaches persistent beams and auras automatically on `canvasReady` by inspecting `ActiveEffect` flags on scene tokens.
 - **Interactive GM Chat Cards**: Damage transfer approval, effect breaking, and line-of-sight override buttons with automatic GM-only enforcement.
 - **Local Spell Forge Studio & Playtest Table**: Browser-based visual editor (`http://127.0.0.1:4173`) and dedicated distraction-free **Playtest Table** (`http://127.0.0.1:4173/playtest.html`) styled in a calm warm ivory/oat/ink editorial theme (zero external CDNs or drop shadows) with a 7-token skirmish roster, bottom Spell Hotbar, Event Pill Tabs with live counts, and synchronized side-by-side **DM Chat** and **Player Chat** columns.
@@ -25,12 +25,13 @@ The module keeps the ID `life-tether-spell` so existing Foundry worlds auto-upda
 - **Per-Event & Live LoS Blocked Colors**: Configure per-event colors (`Cast`, `Damage`, `LoS Lost`, `LoS Clear`, `End`) plus state/overlay colors (`losBlockedColor`, `rangeRingColor`, `targetPickColor`). Persistent tethers dynamically recolor across clients when line of sight is blocked and restore immediately when cleared or allowed.
 - **Unified Status Effects & End-of-Turn Repeat Saves**: Save-only condition spells (`Hold Person` Paralyzed, `Web` Restrained, `Life Tether` Tethered) attach real Foundry `ActiveEffect` statuses and per-target persistent visuals only on failed saves. End-of-turn repeat save cards (`rollBreakSave`) and GM `Remove` (`removeTargetStatus`) clear only the freed target's effect and animation while leaving other affected targets restrained or paralyzed.
 - **Target Filters & Self-Centered AoE**: Multi-target picking respects `targetFilter` (`enemy`, `ally`, `any`), allowing ally buffs/heals (`Bless`, `Haste`, `Healing Word`, `Cure Wounds`) to target allies including the caster. Only `targetFilter: "self"` spells (`Arcane Shield`, `Spirit Guardians`) default to self, and `Spirit Guardians` centers its 15 ft sphere directly on the caster.
+- **Multi-Hit / Charge Allocation (`mechanics.multiHit`)**: Multi-hit spells (`Magic Missile`, `Scorching Ray`, `Eldritch Blast`) allow click-to-stack target allocation (`x1`, `x2`, `x3` badges, `Shift`/Right-click token to remove), `- / +` steppers and `+ Add Target` in the Cast & Roll dialog, `perHit` vs `singleShared` (RAW 5e) roll modes, staggered fanning projectile/beam animations (`delayOffsetMs`, `arcOffsetPx`), and unified Resolution Cards with `xN` pills and per-ray `HIT`/`CRIT`/`MISS` chips.
 - **Thrown Phrase Pool & Vicious Mockery**: Spells can define `mechanics.phrasePool` (`enabled`, `avoidRepeat`, `phrases[]`) and a `throw` text animation layer with `alwaysShow: true` (bypassing global `Text FX: OFF`). The Cast & Roll dialog offers live phrase editing and 1-click **Reroll**, syncs the chosen phrase over `game.socket`, and applies a 1-round Disadvantage `ActiveEffect` when `applyDisadvantageOnFail` triggers on a failed save.
 - **Runtime Diagnostics**: Call `SpellForge.runDiagnostics()` (or click **Run Diagnostics** in the in-Foundry Spell Forge Manager) to check module/socket flags, spell library count, overlay attachment, `worldTransform`, settings API, and D&D 5e system detection.
 
 ---
 
-## Included 17-Spell D&D 5e SRD Library
+## Included 19-Spell D&D 5e SRD Library
 
 | Spell ID | Name | Summary |
 | --- | --- | --- |
@@ -51,6 +52,8 @@ The module keeps the ID `life-tether-spell` so existing Foundry worlds auto-upda
 | `web` | Web | Level 2 (Conc) 20 ft Cube restrained web field (DEX save). |
 | `haste` | Haste | Level 3 (Conc) ally temporal speed aura (`+2 AC`). |
 | `vicious-mockery` | Vicious Mockery | Cantrip psychic insult (`1d4` scaling by tier, WIS save) with `throw` text animation, editable Thrown Phrase Pool, Reroll dialog, and 1-round Disadvantage ActiveEffect on failed saves. |
+| `scorching-ray` | Scorching Ray | Level 2 multi-hit ranged spell attack (`3` rays + `1`/level, `2d6` fire each) with click-to-stack allocation, staggered curved projectiles, and per-ray `HIT`/`CRIT`/`MISS` chips. |
+| `eldritch-blast` | Eldritch Blast | Cantrip multi-hit ranged spell attack (`1..4` beams by tier, `1d10` force each) with click-to-stack allocation, staggered violet-magenta beams, and per-beam attack chips. |
 
 ---
 

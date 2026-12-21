@@ -37,6 +37,16 @@
     "acBonus": 5,
     "autoHit": false,
     "targetFilter": "self",
+    "statusEffect": {
+      "enabled": true,
+      "id": "shielded",
+      "label": "Shielded (+5 AC)",
+      "foundryStatusId": "",
+      "applyOn": "cast",
+      "repeatSaveEndOfTurn": false,
+      "repeatSaveAbility": "wis",
+      "persistVisualUntilBreak": true
+    },
     "rangeFt": 0,
     "aoe": {
       "enabled": false,
